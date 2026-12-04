@@ -75,7 +75,7 @@ export default function ContentManager(){
     {kind==="quiz"&&quizMode==="html"&&<label>Quiz HTML<textarea rows={7} value={html} onChange={e=>setHtml(e.target.value)} placeholder="Paste complete quiz HTML"/></label>}
     {kind==="pdf"&&<label>PDF URL (optional if uploading)<input type="url" value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://…"/></label>}
     {kind==="quiz"&&quizMode==="link"&&<label>Quiz URL (optional if uploading)<input type="url" value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://…"/></label>}
-    {(kind==="pdf"||(kind==="quiz"&&quizMode==="file"))&&<label>Upload file (private storage)<input type="file" accept={kind==="pdf"?".pdf,application/pdf":".html,.htm,application/pdf"} onChange={e=>setFile(e.target.files?.[0]??null)}/></label>
+    {(kind==="pdf"||(kind==="quiz"&&quizMode==="file"))&&<label>Upload file (private storage)<input type="file" accept={kind==="pdf"?".pdf,application/pdf":".html,.htm,application/pdf"} onChange={e=>setFile(e.target.files?.[0]??null)}/></label>}
     <p className="hint">Uploaded files go to the private master-protected bucket. Student access is delivered through short-lived signed links.</p>
    </>}
    <div className="form-actions"><button className="primary" disabled={busy||!platform||((kind==="subject"&&!batch)||(kind==="chapter"&&!subject)||(kind==="topic"&&!chapter)||(kind==="class"&&!topic)||((kind==="pdf"||kind==="quiz")&&!classId))}>{busy?"Saving…":`＋ Add ${labels[kind]}`}</button></div>
