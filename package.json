@@ -1,10 +1,16 @@
 {
   "name": "master-app",
   "private": true,
-  "workspaces": ["apps/student"],
+  "workspaces": [
+    "apps/student",
+    "apps/admin"
+  ],
   "scripts": {
     "start": "npm run start --workspace=master-student",
     "android": "npm run android --workspace=master-student",
-    "typecheck": "npm run typecheck --workspace=master-student"
+    "typecheck": "npm run typecheck --workspace=master-student",
+    "admin:dev": "npm run dev --workspace=master-admin",
+    "admin:build": "npm run build --workspace=master-admin",
+    "student:build": "npm run typecheck --workspace=master-student"
   }
 }
