@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import ClassVideoPlayer from './ClassVideoPlayer';
 import { ActivityIndicator, Alert, Linking, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import {
   InstallationCredentials,
@@ -41,6 +42,7 @@ export default function ContentBrowser({ batchId, platformId, credentials, color
   const [resources, setResources] = useState<ClassResources>({ pdfs: [], quizzes: [] });
   const [loading, setLoading] = useState(false);
   const [openingMedia, setOpeningMedia] = useState('');
+  const [videoUrl, setVideoUrl] = useState('');
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -102,7 +104,8 @@ export default function ContentBrowser({ batchId, platformId, credentials, color
     try {
       const result = await refreshProtectedMedia(credentials, platformId, kind, id);
       if (!result.url) throw new Error('This media is not available yet.');
-      await Linking.openURL(result.url);
+      if (kind === 'video') setVideoUrl(result.url);
+      else await Linking.openURL(result.url);
     } catch (reason) {
       Alert.alert(title || 'Unable to open', reason instanceof Error ? reason.message : 'Please try again.');
     } finally {
@@ -113,6 +116,7 @@ export default function ContentBrowser({ batchId, platformId, credentials, color
   const goBack = () => {
     if (selectedClass) {
       setSelectedClass(null);
+      setVideoUrl('');
       setResources({ pdfs: [], quizzes: [] });
       setError('');
       return;
@@ -163,23 +167,25 @@ export default function ContentBrowser({ batchId, platformId, credentials, color
 
       {selectedClass ? (
         <ScrollView keyboardShouldPersistTaps="handled">
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={() => openMedia('video', selectedClass.id, selectedClass.title)}
-            disabled={openingMedia === selectedClass.id}
-            style={{ minHeight: 68, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, borderRadius: 16, padding: 15, marginBottom: 18, flexDirection: 'row', alignItems: 'center' }}
-          >
-            <View style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: colors.blue + '18', alignItems: 'center', justifyContent: 'center' }}>
-              <Text style={{ color: colors.blue, fontSize: 18 }}>▶</Text>
-            </View>
-            <View style={{ flex: 1, marginLeft: 12 }}>
-              <Text style={{ color: colors.text, fontSize: 14, fontWeight: '900' }}>Play Class Video</Text>
-              <Text style={{ color: colors.muted, fontSize: 11, marginTop: 3 }}>Secure video access · link refreshed when opened</Text>
-            </View>
-            {openingMedia === selectedClass.id ? <ActivityIndicator color={colors.blue} /> : <Text style={{ color: colors.muted, fontSize: 18 }}>›</Text>}
-          </TouchableOpacity>
-
-          <Text style={{ color: colors.text, fontSize: 14, fontWeight: '900', marginBottom: 10 }}>PDF Notes</Text>
+          {videoUrl ? (
+            <ClassVideoPlayer uri={videoUrl} title={selectedClass.title} colors={colors} />
+          ) : (
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => openMedia('video', selectedClass.id, selectedClass.title)}
+              disabled={openingMedia === selectedClass.id}
+              style={{ minHeight: 68, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, borderRadius: 16, padding: 15, marginBottom: 18, flexDirection: 'row', alignItems: 'center' }}
+            >
+              <View style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: colors.blue + '18', alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ color: colors.blue, fontSize: 18 }}>▶</Text>
+              </View>
+              <View style={{ flex: 1, marginLeft: 12 }}>
+                <Text style={{ color: colors.text, fontSize: 14, fontWeight: '900' }}>Play Class Video</Text>
+                <Text style={{ color: colors.muted, fontSize: 11, marginTop: 3 }}>Secure in-app video player</Text>
+              </View>
+              {openingMedia === selectedClass.id ? <ActivityIndicator color={colors.blue} /> : <Text style={{ color: colors.muted, fontSize: 18 }}>›</Text>}
+            </TouchableOpacity>
+          )}          <Text style={{ color: colors.text, fontSize: 14, fontWeight: '900', marginBottom: 10 }}>PDF Notes</Text>
           {resources.pdfs.length ? resources.pdfs.map(item => resourceCard(item, 'pdf')) : (
             <Text style={{ color: colors.muted, fontSize: 12, marginBottom: 18 }}>No PDF notes added yet.</Text>
           )}
