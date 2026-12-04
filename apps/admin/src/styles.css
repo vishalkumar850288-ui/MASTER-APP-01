@@ -9,3 +9,17 @@
 .content-summary h3{margin-bottom:12px}
 @media(max-width:760px){.content-path{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px){.content-path{grid-template-columns:1fr}}
+
+.key-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.key-fields label{display:flex;flex-direction:column;gap:7px;font-size:12px;font-weight:650;color:var(--muted,#667085)}
+.key-fields .wide{grid-column:span 2}
+.key-list-head{margin-top:26px}
+.key-list-head select{max-width:180px}
+.generated-box{margin-top:18px;padding:16px;border:1px solid var(--line,#e7eaf0);border-radius:14px;background:var(--surface,#fafbfc)}
+.generated-key{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line,#e7eaf0)}
+.generated-key code,.revealed-key{font-family:ui-monospace,monospace;overflow-wrap:anywhere}
+.revealed-key{display:block;margin-top:6px;font-size:11px}
+.key-actions{display:flex;flex-wrap:wrap;gap:6px;min-width:210px}
+.text-button.danger{color:#c0392b}
+@media(max-width:760px){.key-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.key-fields{grid-template-columns:1fr}.key-fields .wide{grid-column:auto}.key-list-head{align-items:flex-start;flex-direction:column}}
