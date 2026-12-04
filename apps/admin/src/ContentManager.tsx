@@ -7,7 +7,7 @@ const labels:Record<Kind,string>={subject:"Subject",chapter:"Chapter",topic:"Top
 export default function ContentManager(){
  const [platforms,setPlatforms]=useState<Item[]>([]),[batches,setBatches]=useState<Item[]>([]),[subjects,setSubjects]=useState<Item[]>([]),[chapters,setChapters]=useState<Item[]>([]),[topics,setTopics]=useState<Item[]>([]),[classes,setClasses]=useState<Item[]>([]),[pdfs,setPdfs]=useState<Item[]>([]),[quizzes,setQuizzes]=useState<Item[]>([]);
  const [platform,setPlatform]=useState(""),[batch,setBatch]=useState(""),[subject,setSubject]=useState(""),[chapter,setChapter]=useState(""),[topic,setTopic]=useState(""),[classId,setClassId]=useState("");
- const [kind,setKind]=useState<Kind>("subject"),[title,setTitle]=useState(""),[url,setUrl]=useState(""),[html,setHtml]=useState(""),[file,setFile]=useState<File|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState("");
+ const [kind,setKind]=useState<Kind>("subject"),[quizMode,setQuizMode]=useState("link"),[title,setTitle]=useState(""),[url,setUrl]=useState(""),[html,setHtml]=useState(""),[file,setFile]=useState<File|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState("");
  async function load(){
   if(!supabase)return;setBusy(true);setError("");
   const names=["platforms","batches","subjects","chapters","topics","classes","class_pdfs","class_quizzes"];
@@ -67,11 +67,11 @@ export default function ContentManager(){
    {(kind==="subject"||kind==="chapter"||kind==="topic"||kind==="class")&&<p className="hint">Parent selection is taken from the hierarchy above. Choose the matching parent before saving.</p>}
    {kind==="class"&&<label>Video URL (optional)<input type="url" value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://…"/></label>}
    {(kind==="pdf"||kind==="quiz")&&<><label>Class<select required value={classId} onChange={e=>setClassId(e.target.value)} disabled={!topic}><option value="">Select class</option>{filteredClasses.map(x=><option key={x.id} value={x.id}>{x.title}</option>)}</select></label>
-    {kind==="quiz"&&<label>Quiz format<select value={html?"html":file?"file":"link"} onChange={e=>{if(e.target.value==="html"){setFile(null);setUrl("");}else{setHtml("");}}}><option value="link">External link</option><option value="html">HTML quiz content</option><option value="file">Upload quiz file</option></select></label>}
-    {kind==="quiz"&&html!==""&&<label>Quiz HTML<textarea rows={7} value={html} onChange={e=>setHtml(e.target.value)} placeholder="Paste complete quiz HTML"/></label>}
+    {kind==="quiz"&&<label>Quiz format<select value={quizMode} onChange={e=>{setQuizMode(e.target.value);setFile(null);setUrl("");setHtml("");}}><option value="link">External link</option><option value="html">HTML quiz content</option><option value="file">Upload quiz file</option></select></label>}
+    {kind==="quiz"&&quizMode==="html"&&<label>Quiz HTML<textarea rows={7} value={html} onChange={e=>setHtml(e.target.value)} placeholder="Paste complete quiz HTML"/></label>}
     {kind==="pdf"&&<label>PDF URL (optional if uploading)<input type="url" value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://…"/></label>}
-    {kind==="quiz"&&!html&&<label>Quiz URL (optional if uploading)<input type="url" value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://…"/></label>}
-    <label>Upload file (private storage)<input type="file" accept={kind==="pdf"?".pdf,application/pdf":".html,.htm,application/pdf,video/mp4"} onChange={e=>setFile(e.target.files?.[0]??null)}/></label>
+    {kind==="quiz"&&quizMode==="link"&&<label>Quiz URL (optional if uploading)<input type="url" value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://…"/></label>}
+    {(kind==="pdf"||(kind==="quiz"&&quizMode==="file"))&&<label>Upload file (private storage)<input type="file" accept={kind==="pdf"?".pdf,application/pdf":".html,.htm,application/pdf"} onChange={e=>setFile(e.target.files?.[0]??null)}/></label>
     <p className="hint">Uploaded files go to the private master-protected bucket. Student access is delivered through short-lived signed links.</p>
    </>}
    <div className="form-actions"><button className="primary" disabled={busy||!platform||((kind==="subject"&&!batch)||(kind==="chapter"&&!subject)||(kind==="topic"&&!chapter)||(kind==="class"&&!topic)||((kind==="pdf"||kind==="quiz")&&!classId))}>{busy?"Saving…":`＋ Add ${labels[kind]}`}</button></div>
