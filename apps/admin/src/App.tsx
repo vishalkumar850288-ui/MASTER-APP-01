@@ -3,16 +3,19 @@ import type { FormEvent } from "react";
 import { configured, supabase } from "./lib/supabase";
 import ContentManager from "./ContentManager";
 import KeyManager from "./KeyManager";
+import DeviceManager from "./DeviceManager";
+import AccessManager from "./AccessManager";
+import SettingsManager from "./SettingsManager";
 
-type Section = "overview" | "categories" | "batches" | "platforms" | "notifications" | "content" | "keys";
+type Section = "overview" | "categories" | "batches" | "platforms" | "notifications" | "content" | "keys" | "devices" | "access" | "settings";
 type Row = Record<string, any>;
 const sections: {id:Section;label:string;icon:string}[] = [
   {id:"overview",label:"Overview",icon:"⌂"},{id:"categories",label:"Categories",icon:"▦"},
   {id:"batches",label:"Batches",icon:"▤"},{id:"platforms",label:"Platforms",icon:"◈"},
-  {id:"notifications",label:"Notifications",icon:"♧"},{id:"content",label:"Learning Content",icon:"▣"},{id:"keys",label:"Access Keys",icon:"⌑"}
+  {id:"notifications",label:"Notifications",icon:"♧"},{id:"content",label:"Learning Content",icon:"▣"},{id:"keys",label:"Access Keys",icon:"⌑"},{id:"devices",label:"Devices",icon:"▣"},{id:"access",label:"Active Access",icon:"◉"},{id:"settings",label:"App Settings",icon:"⚙"}
 ];
 const tableBySection: Partial<Record<Section,string>> = {categories:"categories",batches:"batches",platforms:"platforms",notifications:"notifications"};
-const titles: Record<Section,string> = {overview:"Dashboard",categories:"Batch categories",batches:"Batches",platforms:"Platforms",notifications:"Notifications",content:"Learning Content",keys:"Access Keys"};
+const titles: Record<Section,string> = {overview:"Dashboard",categories:"Batch categories",batches:"Batches",platforms:"Platforms",notifications:"Notifications",content:"Learning Content",keys:"Access Keys",devices:"Devices",access:"Active Access",settings:"App Settings"};
 export default function App(){
  const [session,setSession]=useState<any>(null),[email,setEmail]=useState(""),[password,setPassword]=useState("");
  const [section,setSection]=useState<Section>("overview"),[rows,setRows]=useState<Row[]>([]),[counts,setCounts]=useState<Record<string,number>>({});
