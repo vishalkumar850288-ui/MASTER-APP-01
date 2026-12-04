@@ -24,4 +24,4 @@ The browser only uses the Supabase publishable key. It does not contain a servic
 
 ## Remaining work
 
-Editing/deleting content, video file upload, access-key generation/management, device associations, app settings, activity log views, and full end-to-end testing are not yet implemented. Do not deploy this foundation as a complete admin product until those areas and production build checks are complete.
+Editing/deleting content, video file upload, device-access management screens, app settings, activity log views, editing/deleting learning content, video file upload, and full end-to-end testing are not yet implemented. Do not deploy this foundation as a complete admin product until those areas and production build checks are complete.
