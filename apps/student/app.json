@@ -1,0 +1,21 @@
+{
+  "expo": {
+    "name": "MASTER",
+    "slug": "master-student",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "scheme": "master",
+    "android": {
+      "package": "app.master.student",
+      "adaptiveIcon": {
+        "backgroundColor": "#07152F"
+      }
+    },
+    "ios": {
+      "bundleIdentifier": "app.master.student",
+      "supportsTablet": true
+    },
+    "plugins": ["expo-sqlite"]
+  }
+}
