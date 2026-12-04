@@ -1,0 +1,222 @@
+import React, { useMemo, useState } from 'react';
+import {
+  SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TextInput,
+  TouchableOpacity, View, useColorScheme,
+} from 'react-native';
+import { StatusBar as ExpoStatusBar } from 'expo-status-bar';
+
+type Tab = 'Home' | 'Saved' | 'Validity';
+type Theme = 'light' | 'dark';
+type Tile = { id: string; title: string; subtitle: string; kind: 'batch' | 'platform'; tag?: string };
+
+const batchTiles: Tile[] = [
+  { id: 'b1', title: 'SSC Foundation', subtitle: 'Complete preparation', kind: 'batch', tag: 'POPULAR' },
+  { id: 'b2', title: 'Railway Group D', subtitle: 'Practice + classes', kind: 'batch' },
+  { id: 'b3', title: 'Police Exams', subtitle: 'Exam focused learning', kind: 'batch' },
+];
+const platformTiles: Tile[] = [
+  { id: 'p1', title: 'Parmar SSC', subtitle: 'Open learning platform', kind: 'platform' },
+  { id: 'p2', title: 'Study Material', subtitle: 'Resources and updates', kind: 'platform' },
+];
+
+export default function App() {
+  const systemTheme = useColorScheme();
+  const [theme, setTheme] = useState<Theme>(systemTheme === 'dark' ? 'dark' : 'light');
+  const [tab, setTab] = useState<Tab>('Home');
+  const [search, setSearch] = useState('');
+  const [saved, setSaved] = useState<string[]>([]);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [selected, setSelected] = useState<Tile | null>(null);
+  const dark = theme === 'dark';
+  const c = dark ? palette.dark : palette.light;
+
+  const filteredBatches = useMemo(() => batchTiles.filter(x => x.title.toLowerCase().includes(search.toLowerCase())), [search]);
+  const filteredPlatforms = useMemo(() => platformTiles.filter(x => x.title.toLowerCase().includes(search.toLowerCase())), [search]);
+  const toggleSaved = (id: string) => setSaved(old => old.includes(id) ? old.filter(x => x !== id) : [...old, id]);
+
+  const TileCard = ({ item }: { item: Tile }) => {
+    const isSaved = saved.includes(item.id);
+    return (
+      <TouchableOpacity activeOpacity={0.88} onPress={() => setSelected(item)} style={[styles.tile, { backgroundColor: c.card, borderColor: c.border }]}>
+        <View style={[styles.tileArt, { backgroundColor: item.kind === 'batch' ? (dark ? '#183C70' : '#E8F1FF') : (dark ? '#183F43' : '#E7F7F4') }]}>
+          <Text style={[styles.tileGlyph, { color: item.kind === 'batch' ? c.blue : c.teal }]}>{item.kind === 'batch' ? '▤' : '◈'}</Text>
+        </View>
+        <View style={styles.tileCopy}>
+          {item.tag ? <Text style={[styles.tag, { color: c.blue }]}>{item.tag}</Text> : null}
+          <Text style={[styles.tileTitle, { color: c.text }]}>{item.title}</Text>
+          <Text style={[styles.muted, { color: c.muted }]}>{item.subtitle}</Text>
+        </View>
+        <TouchableOpacity accessibilityLabel={isSaved ? 'Remove saved item' : 'Save item'} onPress={() => toggleSaved(item.id)} style={styles.saveButton}>
+          <Text style={{ color: isSaved ? c.blue : c.muted, fontSize: 22 }}>{isSaved ? '♥' : '♡'}</Text>
+        </TouchableOpacity>
+      </TouchableOpacity>
+    );
+  };
+
+  const Section = ({ title, action, children }: { title: string; action?: string; children: React.ReactNode }) => (
+    <View style={styles.section}>
+      <View style={styles.sectionHead}><Text style={[styles.sectionTitle, { color: c.text }]}>{title}</Text>{action ? <Text style={[styles.actionText, { color: c.blue }]}>{action}</Text> : null}</View>
+      {children}
+    </View>
+  );
+
+  return (
+    <SafeAreaView style={[styles.safe, { backgroundColor: c.bg }]}>
+      <StatusBar barStyle={dark ? 'light-content' : 'dark-content'} />
+      <ExpoStatusBar style={dark ? 'light' : 'dark'} />
+      <View style={[styles.header, { borderBottomColor: c.border }]}>
+        <View style={[styles.logo, { backgroundColor: c.blue }]}><Text style={styles.logoText}>M</Text></View>
+        <Text style={[styles.brand, { color: c.text }]}>MASTER</Text>
+        <View style={{ flex: 1 }} />
+        <TouchableOpacity onPress={() => setSearch(v => v ? '' : ' ')} style={styles.headerIcon}><Text style={[styles.headerIconText, { color: c.text }]}>⌕</Text></TouchableOpacity>
+        <TouchableOpacity onPress={() => setTab('Home')} style={styles.headerIcon}><Text style={[styles.headerIconText, { color: c.text }]}>♧</Text></TouchableOpacity>
+        <TouchableOpacity onPress={() => setMenuOpen(v => !v)} style={styles.headerIcon}><Text style={[styles.headerIconText, { color: c.text }]}>☰</Text></TouchableOpacity>
+      </View>
+
+      {menuOpen ? (
+        <View style={[styles.menu, { backgroundColor: c.card, borderColor: c.border }]}>
+          {['Change Theme', 'Saved Items', 'Notifications', 'Admin Panel', 'Share App', 'Support', 'About MASTER'].map(label => (
+            <TouchableOpacity key={label} onPress={() => { if (label === 'Change Theme') setTheme(dark ? 'light' : 'dark'); if (label === 'Saved Items') setTab('Saved'); setMenuOpen(false); }} style={styles.menuRow}>
+              <Text style={{ color: c.text, fontSize: 14 }}>{label}</Text><Text style={{ color: c.muted }}>›</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      ) : null}
+
+      {tab === 'Home' ? (
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <View style={[styles.hero, { backgroundColor: dark ? '#102B53' : '#EAF2FF' }]}>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.eyebrow, { color: c.blue }]}>LEARN • PRACTICE • ACHIEVE</Text>
+              <Text style={[styles.heroTitle, { color: c.text }]}>Your learning,{"\n"}one step ahead.</Text>
+              <Text style={[styles.muted, { color: c.muted, marginTop: 7 }]}>Welcome to MASTER learning space</Text>
+            </View>
+            <View style={[styles.heroMark, { backgroundColor: c.blue }]}><Text style={styles.heroM}>M</Text></View>
+          </View>
+          <View style={[styles.searchBox, { backgroundColor: c.card, borderColor: c.border }]}>
+            <Text style={{ color: c.muted, fontSize: 19, marginRight: 9 }}>⌕</Text>
+            <TextInput value={search} onChangeText={setSearch} placeholder="Search batches and platforms" placeholderTextColor={c.muted} style={[styles.searchInput, { color: c.text }]} />
+            {search.length > 0 ? <TouchableOpacity onPress={() => setSearch('')}><Text style={{ color: c.muted }}>✕</Text></TouchableOpacity> : null}
+          </View>
+          <Section title="Batches" action="Explore all">
+            {filteredBatches.map(item => <TileCard key={item.id} item={item} />)}
+            {filteredBatches.length === 0 ? <Text style={[styles.empty, { color: c.muted }]}>No batches found.</Text> : null}
+          </Section>
+          <Section title="Platforms" action="Explore all">
+            {filteredPlatforms.map(item => <TileCard key={item.id} item={item} />)}
+            {filteredPlatforms.length === 0 ? <Text style={[styles.empty, { color: c.muted }]}>No platforms found.</Text> : null}
+          </Section>
+          <Text style={[styles.footerNote, { color: c.muted }]}>MASTER • Learn with clarity</Text>
+        </ScrollView>
+      ) : tab === 'Saved' ? (
+        <ScrollView contentContainerStyle={styles.content}>
+          <Text style={[styles.pageTitle, { color: c.text }]}>Saved Items</Text>
+          <Text style={[styles.muted, { color: c.muted, marginBottom: 16 }]}>Your saved batches and platforms stay here.</Text>
+          {[...batchTiles, ...platformTiles].filter(x => saved.includes(x.id)).map(item => <TileCard key={item.id} item={item} />)}
+          {saved.length === 0 ? <View style={styles.emptyState}><Text style={{ fontSize: 34, color: c.muted }}>♡</Text><Text style={[styles.emptyTitle, { color: c.text }]}>Nothing saved yet</Text><Text style={[styles.muted, { color: c.muted }]}>Save a batch or platform to find it here.</Text></View> : null}
+        </ScrollView>
+      ) : (
+        <ScrollView contentContainerStyle={styles.content}>
+          <Text style={[styles.pageTitle, { color: c.text }]}>Validity</Text>
+          <View style={[styles.validityCard, { backgroundColor: c.card, borderColor: c.border }]}>
+            <View style={[styles.validityCircle, { borderColor: c.blue }]}><Text style={[styles.validityValue, { color: c.text }]}>--:--</Text><Text style={[styles.muted, { color: c.muted, fontSize: 11 }]}>REMAINING</Text></View>
+            <Text style={[styles.tileTitle, { color: c.text, marginTop: 18 }]}>Access status</Text>
+            <Text style={[styles.muted, { color: c.muted, textAlign: 'center', marginTop: 5 }]}>Connect a valid key to view your access time.</Text>
+          </View>
+          <View style={[styles.formCard, { backgroundColor: c.card, borderColor: c.border }]}>
+            <Text style={[styles.sectionTitle, { color: c.text, marginBottom: 12 }]}>Verify Key</Text>
+            <TextInput placeholder="Enter your access key" placeholderTextColor={c.muted} autoCapitalize="characters" style={[styles.keyInput, { color: c.text, borderColor: c.border }]} />
+            <TouchableOpacity style={[styles.primaryButton, { backgroundColor: c.blue }]}><Text style={styles.primaryButtonText}>Verify Key</Text></TouchableOpacity>
+            <TouchableOpacity style={styles.generateButton}><Text style={{ color: c.blue, fontWeight: '700' }}>Generate Key ↗</Text></TouchableOpacity>
+          </View>
+          <View style={[styles.formCard, { backgroundColor: c.card, borderColor: c.border }]}>
+            <Text style={[styles.sectionTitle, { color: c.text }]}>Device Verification</Text>
+            <Text style={[styles.muted, { color: c.muted, marginTop: 6 }]}>Device verification will appear here when the secure provider flow is configured.</Text>
+            <TouchableOpacity style={[styles.secondaryButton, { borderColor: c.blue }]}><Text style={{ color: c.blue, fontWeight: '700' }}>Verify Device</Text></TouchableOpacity>
+          </View>
+        </ScrollView>
+      )}
+
+      {selected ? (
+        <View style={[styles.detailOverlay, { backgroundColor: c.bg }]}>
+          <TouchableOpacity onPress={() => setSelected(null)} style={styles.backRow}><Text style={{ color: c.blue, fontSize: 16 }}>‹  Back</Text></TouchableOpacity>
+          <View style={[styles.detailArt, { backgroundColor: dark ? '#183C70' : '#E8F1FF' }]}><Text style={{ color: c.blue, fontSize: 54 }}>{selected.kind === 'batch' ? '▤' : '◈'}</Text></View>
+          <Text style={[styles.pageTitle, { color: c.text, marginTop: 22 }]}>{selected.title}</Text>
+          <Text style={[styles.muted, { color: c.muted, marginTop: 7 }]}>{selected.subtitle}</Text>
+          <View style={[styles.formCard, { backgroundColor: c.card, borderColor: c.border, marginTop: 22 }]}>
+            <Text style={[styles.tileTitle, { color: c.text }]}>Content will appear here</Text>
+            <Text style={[styles.muted, { color: c.muted, marginTop: 6 }]}>The batch → subjects → chapters → topics → videos flow will be connected to the reviewed MASTER database in the next phase.</Text>
+          </View>
+        </View>
+      ) : null}
+
+      <View style={[styles.bottomWrap, { backgroundColor: c.bg }]}>
+        <View style={[styles.bottomCapsule, { backgroundColor: c.card, borderColor: c.border }]}>
+          {(['Home', 'Saved', 'Validity'] as Tab[]).map((item) => {
+            const active = tab === item;
+            return <TouchableOpacity key={item} onPress={() => { setTab(item); setSelected(null); }} style={[styles.navItem, active && { backgroundColor: c.blue }]}>
+              <Text style={{ color: active ? '#FFFFFF' : c.muted, fontSize: 15 }}>{item === 'Home' ? '⌂' : item === 'Saved' ? '♡' : '◷'}</Text>
+              <Text style={{ color: active ? '#FFFFFF' : c.muted, fontSize: 11, fontWeight: active ? '700' : '500' }}>{item}</Text>
+            </TouchableOpacity>;
+          })}
+        </View>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const palette = {
+  light: { bg: '#F5F7FB', card: '#FFFFFF', text: '#12213A', muted: '#78869C', border: '#E5EAF2', blue: '#246BDE', teal: '#159B91' },
+  dark: { bg: '#091321', card: '#111F31', text: '#F1F5FC', muted: '#91A1B7', border: '#22334A', blue: '#4A8DFA', teal: '#42C2B5' },
+};
+const styles = StyleSheet.create({
+  safe: { flex: 1 },
+  header: { height: 58, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth },
+  logo: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  logoText: { color: '#FFFFFF', fontWeight: '900', fontSize: 23, fontStyle: 'italic' },
+  brand: { fontSize: 18, fontWeight: '900', letterSpacing: 1.4, marginLeft: 10 },
+  headerIcon: { width: 38, height: 40, alignItems: 'center', justifyContent: 'center' },
+  headerIconText: { fontSize: 23 },
+  menu: { position: 'absolute', zIndex: 20, right: 14, top: 62, width: 225, borderWidth: 1, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 7, elevation: 10 },
+  menuRow: { minHeight: 43, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#71809630' },
+  content: { paddingHorizontal: 18, paddingTop: 18, paddingBottom: 110 },
+  hero: { minHeight: 166, borderRadius: 23, padding: 19, flexDirection: 'row', alignItems: 'center', overflow: 'hidden' },
+  eyebrow: { fontSize: 9, fontWeight: '800', letterSpacing: 1.2 },
+  heroTitle: { fontSize: 25, lineHeight: 31, fontWeight: '900', marginTop: 8 },
+  heroMark: { width: 76, height: 76, borderRadius: 24, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-8deg' }] },
+  heroM: { color: '#FFFFFF', fontSize: 52, fontWeight: '900', fontStyle: 'italic' },
+  searchBox: { height: 49, borderRadius: 15, borderWidth: 1, marginTop: 17, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center' },
+  searchInput: { flex: 1, fontSize: 13, paddingVertical: 0 },
+  section: { marginTop: 24 },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
+  sectionTitle: { fontSize: 18, fontWeight: '800' },
+  actionText: { fontSize: 12, fontWeight: '700' },
+  tile: { minHeight: 91, borderRadius: 18, borderWidth: 1, padding: 10, flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
+  tileArt: { width: 68, height: 68, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  tileGlyph: { fontSize: 31, fontWeight: '800' },
+  tileCopy: { flex: 1, paddingHorizontal: 12 },
+  tag: { fontSize: 8, letterSpacing: 1, fontWeight: '900', marginBottom: 3 },
+  tileTitle: { fontSize: 14, fontWeight: '800' },
+  muted: { fontSize: 11, lineHeight: 17 },
+  saveButton: { width: 32, height: 42, alignItems: 'center', justifyContent: 'center' },
+  footerNote: { textAlign: 'center', fontSize: 10, marginTop: 17 },
+  pageTitle: { fontSize: 25, fontWeight: '900', marginTop: 6, marginBottom: 8 },
+  empty: { fontSize: 12, padding: 18, textAlign: 'center' },
+  emptyState: { alignItems: 'center', justifyContent: 'center', paddingTop: 85, gap: 8 },
+  emptyTitle: { fontSize: 16, fontWeight: '800' },
+  validityCard: { alignItems: 'center', padding: 25, borderRadius: 22, borderWidth: 1, marginTop: 12 },
+  validityCircle: { width: 148, height: 148, borderRadius: 74, borderWidth: 6, alignItems: 'center', justifyContent: 'center' },
+  validityValue: { fontSize: 30, fontWeight: '900' },
+  formCard: { padding: 17, borderRadius: 19, borderWidth: 1, marginTop: 15 },
+  keyInput: { height: 48, borderWidth: 1, borderRadius: 12, paddingHorizontal: 13, fontSize: 13 },
+  primaryButton: { height: 47, borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginTop: 11 },
+  primaryButtonText: { color: '#FFFFFF', fontWeight: '800', fontSize: 13 },
+  generateButton: { alignItems: 'center', padding: 13 },
+  secondaryButton: { height: 44, borderRadius: 13, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginTop: 14 },
+  bottomWrap: { position: 'absolute', bottom: 0, left: 0, right: 0, paddingHorizontal: 28, paddingTop: 8, paddingBottom: 9 },
+  bottomCapsule: { height: 55, borderRadius: 30, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingHorizontal: 5, elevation: 7 },
+  navItem: { minWidth: 91, height: 43, borderRadius: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
+  detailOverlay: { ...StyleSheet.absoluteFillObject, zIndex: 30, padding: 20, paddingTop: 56 },
+  backRow: { height: 40 },
+  detailArt: { height: 180, borderRadius: 22, alignItems: 'center', justifyContent: 'center', marginTop: 14 },
+});
