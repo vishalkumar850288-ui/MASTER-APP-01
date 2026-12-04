@@ -1,0 +1,9 @@
+import {useEffect,useState} from "react";
+import {supabase} from "./lib/supabase";
+export default function ActivityLog(){
+ const [rows,setRows]=useState<any[]>([]),[busy,setBusy]=useState(false),[error,setError]=useState(""),[query,setQuery]=useState("");
+ async function load(){if(!supabase)return;setBusy(true);setError("");const {data,error}=await supabase.from("activity_log").select("id,action,details,created_at,admin_email,admin_user_id").order("created_at",{ascending:false}).limit(500);if(error)setError(error.message);else setRows(data??[]);setBusy(false);}
+ useEffect(()=>{load();},[]);
+ const visible=rows.filter(r=>JSON.stringify(r).toLowerCase().includes(query.toLowerCase()));
+ return <section className="panel"><div className="panel-head"><div><h3>Activity log</h3><p>Recent administrator actions recorded by the database audit system.</p></div><button className="outline" onClick={load} disabled={busy}>↻ Refresh</button></div>{error&&<div className="alert">{error}</div>}<input className="search" placeholder="Search activity…" value={query} onChange={e=>setQuery(e.target.value)}/><div className="table-wrap"><table><thead><tr><th>Time</th><th>Administrator</th><th>Action</th><th>Details</th></tr></thead><tbody>{visible.map(r=><tr key={r.id}><td>{new Date(r.created_at).toLocaleString()}</td><td>{r.admin_email||r.admin_user_id||"System"}</td><td><b>{r.action}</b></td><td><code className="log-details">{JSON.stringify(r.details||{})}</code></td></tr>)}</tbody></table>{!busy&&visible.length===0&&<div className="empty">No activity records found.</div>}</div><p className="hint">Showing latest {Math.min(rows.length,500)} records. Sensitive key material is excluded by the database audit redaction.</p></section>;
+}
