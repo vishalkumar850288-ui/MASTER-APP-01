@@ -39,9 +39,13 @@ export default function ContentManager(){
      const path=`content/${platform}/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g,"_")}`;
      const {error:uploadError}=await supabase.storage.from("master-protected").upload(path,file,{upsert:false,contentType:file.type||"application/octet-stream"});
      if(uploadError)throw uploadError;payload.storage_path=path;
-    }else if(kind==="pdf"){payload.url=url.trim();}
-    else if(html.trim()){payload.quiz_type="html";payload.quiz_html=html;}
-    else{payload.quiz_type="link";payload.quiz_url=url.trim();}
+    }
+    if(kind==="pdf"){if(!file&&!url.trim())throw new Error("Add a PDF URL or upload a PDF.");payload.url=url.trim()||null;}
+    if(kind==="quiz"){
+     if(quizMode==="html"){if(!html.trim())throw new Error("Paste the quiz HTML.");payload.quiz_type="html";payload.quiz_html=html;}
+     else if(quizMode==="file"){if(!file)throw new Error("Choose a quiz file.");payload.quiz_type="file";}
+     else{if(!file&&!url.trim())throw new Error("Enter a quiz URL or upload a file.");payload.quiz_type="link";payload.quiz_url=url.trim()||null;}
+    }
    }
    if(!title.trim())throw new Error("Please enter a title.");
    const {error:insertError}=await supabase.from(table).insert(payload);if(insertError)throw insertError;
