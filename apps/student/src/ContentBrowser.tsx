@@ -1,9 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, Text, TouchableOpacity, View } from 'react-native';
-import { InstallationCredentials, ContentItem, loadProtectedContent } from './lib/masterApi';
+import { ActivityIndicator, Alert, Linking, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import {
+  InstallationCredentials,
+  ContentItem,
+  loadProtectedContent,
+  refreshProtectedMedia,
+} from './lib/masterApi';
 
 type Level = 'subjects' | 'chapters' | 'topics' | 'classes';
 type Frame = { title: string; level: Level; parentId: string; items: ContentItem[] };
+type ClassResources = { pdfs: ContentItem[]; quizzes: ContentItem[] };
 
 type Props = {
   batchId: string;
@@ -31,7 +37,10 @@ export default function ContentBrowser({ batchId, platformId, credentials, color
   const [parentId, setParentId] = useState(batchId);
   const [items, setItems] = useState<ContentItem[]>([]);
   const [history, setHistory] = useState<Frame[]>([]);
+  const [selectedClass, setSelectedClass] = useState<ContentItem | null>(null);
+  const [resources, setResources] = useState<ClassResources>({ pdfs: [], quizzes: [] });
   const [loading, setLoading] = useState(false);
+  const [openingMedia, setOpeningMedia] = useState('');
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -50,8 +59,24 @@ export default function ContentBrowser({ batchId, platformId, credentials, color
   }, [batchId, platformId, credentials]);
 
   const openItem = async (item: ContentItem) => {
+    if (!credentials) return;
+    if (level === 'classes') {
+      setLoading(true);
+      setError('');
+      try {
+        const result = await loadProtectedContent(credentials, platformId, 'class_resources', { class_id: item.id });
+        setSelectedClass(item);
+        setResources({ pdfs: result.pdfs ?? [], quizzes: result.quizzes ?? [] });
+      } catch (reason) {
+        setError(reason instanceof Error ? reason.message : 'Could not load class resources.');
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
+
     const target = nextLevel[level];
-    if (!target || !credentials) return;
+    if (!target) return;
     setLoading(true);
     setError('');
     try {
@@ -70,7 +95,28 @@ export default function ContentBrowser({ batchId, platformId, credentials, color
     }
   };
 
+  const openMedia = async (kind: 'video' | 'pdf' | 'quiz', id: string, title: string) => {
+    if (!credentials) return;
+    setOpeningMedia(id);
+    setError('');
+    try {
+      const result = await refreshProtectedMedia(credentials, platformId, kind, id);
+      if (!result.url) throw new Error('This media is not available yet.');
+      await Linking.openURL(result.url);
+    } catch (reason) {
+      Alert.alert('Unable to open', reason instanceof Error ? reason.message : 'Please try again.');
+    } finally {
+      setOpeningMedia('');
+    }
+  };
+
   const goBack = () => {
+    if (selectedClass) {
+      setSelectedClass(null);
+      setResources({ pdfs: [], quizzes: [] });
+      setError('');
+      return;
+    }
     const previous = history[history.length - 1];
     if (!previous) return;
     setHistory(old => old.slice(0, -1));
@@ -80,25 +126,92 @@ export default function ContentBrowser({ batchId, platformId, credentials, color
     setError('');
   };
 
-  const heading = level[0].toUpperCase() + level.slice(1);
+  const heading = selectedClass ? selectedClass.title : level[0].toUpperCase() + level.slice(1);
+  const resourceCard = (item: ContentItem, kind: 'pdf' | 'quiz') => (
+    <TouchableOpacity
+      key={item.id}
+      activeOpacity={0.85}
+      onPress={() => openMedia(kind, item.id, item.title)}
+      disabled={openingMedia === item.id}
+      style={{ minHeight: 58, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, borderRadius: 14, paddingHorizontal: 14, marginBottom: 9, flexDirection: 'row', alignItems: 'center' }}
+    >
+      <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: colors.blue + '18', alignItems: 'center', justifyContent: 'center' }}>
+        <Text style={{ color: colors.blue, fontWeight: '900' }}>{kind === 'pdf' ? 'PDF' : '?'}</Text>
+      </View>
+      <Text style={{ color: colors.text, fontSize: 13, fontWeight: '700', flex: 1, marginLeft: 11 }}>{item.title}</Text>
+      {openingMedia === item.id ? <ActivityIndicator color={colors.blue} /> : <Text style={{ color: colors.muted, fontSize: 18 }}>›</Text>}
+    </TouchableOpacity>
+  );
+
   return (
     <View style={{ flex: 1, marginTop: 20 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
-        {history.length > 0 ? <TouchableOpacity onPress={goBack} style={{ paddingRight: 14, paddingVertical: 8 }}><Text style={{ color: colors.blue, fontWeight: '800' }}>‹ Back</Text></TouchableOpacity> : null}
-        <Text style={{ color: colors.text, fontSize: 17, fontWeight: '900' }}>{heading}</Text>
-      </View>
-      {loading ? <ActivityIndicator color={colors.blue} style={{ marginVertical: 25 }} /> : null}
-      {!!error ? <View style={{ borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, borderRadius: 14, padding: 14 }}><Text style={{ color: colors.muted, fontSize: 12 }}>{error}</Text></View> : null}
-      {!loading && !error && items.length === 0 ? <Text style={{ color: colors.muted, fontSize: 12, paddingVertical: 18 }}>No {heading.toLowerCase()} published yet.</Text> : null}
-      <ScrollView keyboardShouldPersistTaps="handled">
-        {items.map(item => (
-          <TouchableOpacity key={item.id} activeOpacity={0.85} onPress={() => openItem(item)} disabled={!nextLevel[level]} style={{ minHeight: 60, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, borderRadius: 14, paddingHorizontal: 14, marginBottom: 9, flexDirection: 'row', alignItems: 'center' }}>
-            <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: colors.blue + '18', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: colors.blue, fontWeight: '900' }}>{level === 'classes' ? '▶' : '▤'}</Text></View>
-            <Text style={{ color: colors.text, fontSize: 13, fontWeight: '700', flex: 1, marginLeft: 11 }}>{item.title}</Text>
-            {nextLevel[level] ? <Text style={{ color: colors.muted, fontSize: 18 }}>›</Text> : null}
+        {history.length > 0 || selectedClass ? (
+          <TouchableOpacity onPress={goBack} style={{ paddingRight: 14, paddingVertical: 8 }}>
+            <Text style={{ color: colors.blue, fontWeight: '800' }}>‹ Back</Text>
           </TouchableOpacity>
-        ))}
-      </ScrollView>
+        ) : null}
+        <Text numberOfLines={1} style={{ color: colors.text, fontSize: 17, fontWeight: '900', flex: 1 }}>{heading}</Text>
+      </View>
+
+      {loading ? <ActivityIndicator color={colors.blue} style={{ marginVertical: 25 }} /> : null}
+      {!!error ? (
+        <View style={{ borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, borderRadius: 14, padding: 14 }}>
+          <Text style={{ color: colors.muted, fontSize: 12 }}>{error}</Text>
+        </View>
+      ) : null}
+
+      {selectedClass ? (
+        <ScrollView keyboardShouldPersistTaps="handled">
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => openMedia('video', selectedClass.id, selectedClass.title)}
+            disabled={openingMedia === selectedClass.id}
+            style={{ minHeight: 68, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, borderRadius: 16, padding: 15, marginBottom: 18, flexDirection: 'row', alignItems: 'center' }}
+          >
+            <View style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: colors.blue + '18', alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ color: colors.blue, fontSize: 18 }}>▶</Text>
+            </View>
+            <View style={{ flex: 1, marginLeft: 12 }}>
+              <Text style={{ color: colors.text, fontSize: 14, fontWeight: '900' }}>Play Class Video</Text>
+              <Text style={{ color: colors.muted, fontSize: 11, marginTop: 3 }}>Secure video access · link refreshed when opened</Text>
+            </View>
+            {openingMedia === selectedClass.id ? <ActivityIndicator color={colors.blue} /> : <Text style={{ color: colors.muted, fontSize: 18 }}>›</Text>}
+          </TouchableOpacity>
+
+          <Text style={{ color: colors.text, fontSize: 14, fontWeight: '900', marginBottom: 10 }}>PDF Notes</Text>
+          {resources.pdfs.length ? resources.pdfs.map(item => resourceCard(item, 'pdf')) : (
+            <Text style={{ color: colors.muted, fontSize: 12, marginBottom: 18 }}>No PDF notes added yet.</Text>
+          )}
+
+          <Text style={{ color: colors.text, fontSize: 14, fontWeight: '900', marginTop: 10, marginBottom: 10 }}>Quizzes</Text>
+          {resources.quizzes.length ? resources.quizzes.map(item => resourceCard(item, 'quiz')) : (
+            <Text style={{ color: colors.muted, fontSize: 12, marginBottom: 18 }}>No quizzes added yet.</Text>
+          )}
+        </ScrollView>
+      ) : (
+        <>
+          {!loading && !error && items.length === 0 ? (
+            <Text style={{ color: colors.muted, fontSize: 12, paddingVertical: 18 }}>No {level.toLowerCase()} published yet.</Text>
+          ) : null}
+          <ScrollView keyboardShouldPersistTaps="handled">
+            {items.map(item => (
+              <TouchableOpacity
+                key={item.id}
+                activeOpacity={0.85}
+                onPress={() => openItem(item)}
+                style={{ minHeight: 60, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, borderRadius: 14, paddingHorizontal: 14, marginBottom: 9, flexDirection: 'row', alignItems: 'center' }}
+              >
+                <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: colors.blue + '18', alignItems: 'center', justifyContent: 'center' }}>
+                  <Text style={{ color: colors.blue, fontWeight: '900' }}>{level === 'classes' ? '▶' : '▤'}</Text>
+                </View>
+                <Text style={{ color: colors.text, fontSize: 13, fontWeight: '700', flex: 1, marginLeft: 11 }}>{item.title}</Text>
+                <Text style={{ color: colors.muted, fontSize: 18 }}>›</Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        </>
+      )}
     </View>
   );
 }
