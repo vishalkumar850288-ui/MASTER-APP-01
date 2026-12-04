@@ -23,3 +23,12 @@
 .text-button.danger{color:#c0392b}
 @media(max-width:760px){.key-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px){.key-fields{grid-template-columns:1fr}.key-fields .wide{grid-column:auto}.key-list-head{align-items:flex-start;flex-direction:column}}
+
+.search-label,.settings-select,.json-editor,.filter-row label{display:flex;flex-direction:column;gap:7px;font-size:12px;font-weight:650;color:var(--muted,#667085);margin:14px 0}
+.search-label input,.settings-select select,.filter-row select,.json-editor textarea{width:100%;max-width:520px}
+.json-editor textarea{max-width:none;min-height:300px;font-family:ui-monospace,SFMono-Regular,monospace;font-size:12px;line-height:1.55}
+.association{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid var(--line,#e7eaf0);font-size:11px}
+.association:last-child{border-bottom:0}
+.filter-row{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin:12px 0}
+.filter-row label{min-width:160px}
+@media(max-width:600px){.filter-row{align-items:stretch;flex-direction:column}.filter-row label{min-width:0}}
