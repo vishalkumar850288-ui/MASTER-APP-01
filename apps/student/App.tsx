@@ -4,7 +4,9 @@ import {
   TouchableOpacity, View, useColorScheme,
 } from 'react-native';
 import { StatusBar as ExpoStatusBar } from 'expo-status-bar';
-import { loadHomeData, HomeBatch, HomeCategory, HomePlatform } from './src/lib/masterApi';
+import { loadHomeData, HomeBatch, HomeCategory, HomePlatform, InstallationCredentials } from './src/lib/masterApi';
+import { ensureInstallationRegistered } from './src/lib/installation';
+import ContentBrowser from './src/ContentBrowser';
 
 type Tab = 'Home' | 'Saved' | 'Validity';
 type Theme = 'light' | 'dark';
@@ -23,6 +25,13 @@ export default function App() {
   const [platforms, setPlatforms] = useState<HomePlatform[]>([]);
   const [homeLoading, setHomeLoading] = useState(true);
   const [homeError, setHomeError] = useState('');
+  const [installation, setInstallation] = useState<InstallationCredentials | null>(null);
+  const [installationError, setInstallationError] = useState('');
+  useEffect(() => {
+    let active = true;
+    ensureInstallationRegistered().then(value => { if (active) { setInstallation(value); setInstallationError(''); } }).catch(error => { if (active) setInstallationError(error instanceof Error ? error.message : 'Secure device setup failed.'); });
+    return () => { active = false; };
+  }, []);
   useEffect(() => {
     let active = true;
     loadHomeData().then(data => {
@@ -153,10 +162,15 @@ export default function App() {
           <View style={[styles.detailArt, { backgroundColor: dark ? '#183C70' : '#E8F1FF' }]}><Text style={{ color: c.blue, fontSize: 54 }}>{selected.kind === 'batch' ? '▤' : '◈'}</Text></View>
           <Text style={[styles.pageTitle, { color: c.text, marginTop: 22 }]}>{selected.title}</Text>
           <Text style={[styles.muted, { color: c.muted, marginTop: 7 }]}>{selected.subtitle}</Text>
-          <View style={[styles.formCard, { backgroundColor: c.card, borderColor: c.border, marginTop: 22 }]}>
-            <Text style={[styles.tileTitle, { color: c.text }]}>Content will appear here</Text>
-            <Text style={[styles.muted, { color: c.muted, marginTop: 6 }]}>The batch → subjects → chapters → topics → videos flow will be connected to the reviewed MASTER database in the next phase.</Text>
-          </View>
+          {selected.kind === 'batch' && selected.platformId ? (
+            <ContentBrowser batchId={selected.id} platformId={selected.platformId} credentials={installation} colors={c} />
+          ) : selected.kind === 'platform' ? (
+            <View style={[styles.formCard, { backgroundColor: c.card, borderColor: c.border, marginTop: 22 }]}>
+              <Text style={[styles.tileTitle, { color: c.text }]}>Platform access</Text>
+              <Text style={[styles.muted, { color: c.muted, marginTop: 6 }]}>Platform will open inside MASTER after the in-app WebView step is added.</Text>
+            </View>
+          ) : null}
+          {!!installationError ? <Text style={[styles.muted, { color: c.muted, marginTop: 12 }]}>{installationError}</Text> : null}
         </View>
       ) : null}
 
