@@ -32,3 +32,27 @@
 .filter-row{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin:12px 0}
 .filter-row label{min-width:160px}
 @media(max-width:600px){.filter-row{align-items:stretch;flex-direction:column}.filter-row label{min-width:0}}
+
+.managed-content{display:grid;gap:18px;margin-top:24px}
+.managed-list{border:1px solid #e5ebf4;border-radius:14px;padding:14px;background:#fff}
+.managed-list h4{margin:0 0 8px;font-size:14px;color:#273750}
+.managed-list h4 small{color:#8996a9;font-weight:500}
+.managed-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid #edf1f6}
+.managed-row>div:first-child{min-width:0;display:grid;gap:4px}
+.managed-row b{font-size:13px;overflow-wrap:anywhere}
+.managed-row small{font-size:11px;color:#8592a5;overflow-wrap:anywhere}
+.row-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.text-button{border:0;background:transparent;color:#286bd2;font-size:11px;font-weight:700;padding:5px}
+.text-button.danger{color:#c24141}
+.edit-card{padding:18px;margin:18px 0;background:#f7f9fd;border:1px solid #e3eaf4;border-radius:15px}
+.edit-card .panel-head{align-items:center}
+.edit-card .panel-head h3{margin:0}
+.edit-card label{display:grid;gap:7px;font-size:12px;font-weight:700;margin:12px 0;color:#45536a}
+.edit-card input,.edit-card textarea,.edit-card select{width:100%;border:1px solid #dfe6f0;border-radius:10px;padding:11px;background:#fff;color:#17243a}
+.tab-row{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
+.tab{border:1px solid #e0e7f1;border-radius:10px;background:#fff;padding:9px 13px;color:#63728a;font-size:12px;font-weight:700}
+.tab.active{background:#eaf2ff;border-color:#bdd4fb;color:#205fc0}
+.check-line{display:flex!important;align-items:center;gap:9px}
+.check-line input{width:auto}
+.log-details{display:block;max-width:420px;white-space:normal;overflow-wrap:anywhere;font-size:10px;color:#60718a}
+@media(max-width:680px){.managed-row{align-items:flex-start;flex-direction:column}.row-actions{justify-content:flex-start}.log-details{max-width:220px}}
