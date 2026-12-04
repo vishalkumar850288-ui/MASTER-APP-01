@@ -13,11 +13,18 @@ function youtubeId(value: string): string | null {
   try {
     const url = new URL(value);
     const host = url.hostname.toLowerCase().replace(/^www\./, '');
-    if (host === 'youtu.be') return url.pathname.split('/').filter(Boolean)[0] ?? null;
+    if (host === 'youtu.be') {
+      const id = url.pathname.split('/').filter(Boolean)[0] ?? '';
+      return /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
+    }
     if (host === 'youtube.com' || host === 'm.youtube.com' || host === 'music.youtube.com') {
-      if (url.pathname === '/watch') return url.searchParams.get('v');
-      const parts = url.pathname.split('/').filter(Boolean);
-      if (['embed', 'shorts', 'live'].includes(parts[0])) return parts[1] ?? null;
+      let id: string | null = null;
+      if (url.pathname === '/watch') id = url.searchParams.get('v');
+      else {
+        const parts = url.pathname.split('/').filter(Boolean);
+        if (['embed', 'shorts', 'live'].includes(parts[0])) id = parts[1] ?? null;
+      }
+      return id && /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
     }
   } catch {
     return null;
