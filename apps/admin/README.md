@@ -24,4 +24,4 @@ The browser only uses the Supabase publishable key. It does not contain a servic
 
 ## Remaining work
 
-Learning hierarchy management (subjects, chapters, topics, classes, PDFs, quizzes), protected media uploads, access-key generation/management, device associations, app settings, activity log views, and full end-to-end testing are not yet implemented. Do not deploy this foundation as a complete admin product until those areas and production build checks are complete.
+Editing/deleting content, video file upload, access-key generation/management, device associations, app settings, activity log views, and full end-to-end testing are not yet implemented. Do not deploy this foundation as a complete admin product until those areas and production build checks are complete.
