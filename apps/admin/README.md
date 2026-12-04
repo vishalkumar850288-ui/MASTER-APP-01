@@ -16,6 +16,11 @@ Responsive administrator-only dashboard built with React, Vite, TypeScript, and 
 - Responsive dashboard overview and counts.
 - Initial create/list/activate workflows for categories, batches, platforms, and notifications.
 - Learning content hierarchy: Platform → Batch → Subject → Chapter → Topic → Class.
+- Edit, activate/deactivate, and soft-delete learning records; video files upload to the private `master-protected` bucket, with MP4/WebM/MOV support up to the bucket limit (512 MB).
+- PDF and quiz records can be edited, including replacing uploaded files or switching back to HTTPS URLs.
+- Content and app-link database operations run through the JWT-verified `master-admin` Edge Function with an explicit table/column allowlist; the service-role key is never sent to the browser.
+- App Buttons (verify/home/menu placements), App Pages, and App Updates can be created, edited, enabled/disabled, and deleted.
+- Activity Log viewer reads recent audit entries.
 - Class video URL, PDF notes by URL/private-bucket upload, and quizzes by URL, HTML content, or private-bucket file upload.
 - Access-key generation (random/custom), bulk quantities, custom validity, lifetime keys, device limits including unlimited, reveal/copy, enable/disable, suspend/resume, extend, reset device associations, and soft-delete.
 - Device inventory with verification status, installation block/unblock, access association list, and association removal.
@@ -31,6 +36,6 @@ The browser only uses the Supabase publishable key. It does not contain a servic
 - Edit/delete workflows for learning content and the initial catalog records.
 - Video file upload and management of app buttons/pages/update content.
 - Activity log views and remaining admin configuration screens.
-- Production build, type-check, browser QA, and end-to-end tests.
+- Production build, type-check, browser QA, and end-to-end tests. A GitHub Actions workflow now runs Admin build and Student type-check on pushes to `fresh-build` and uploads the Admin `dist` artifact when successful.
 
 This is still an in-progress foundation, not a production-ready release.
