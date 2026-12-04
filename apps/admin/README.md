@@ -6,22 +6,29 @@ Responsive administrator-only dashboard built with React, Vite, TypeScript, and 
 
 1. From the repository root, install workspace dependencies: `npm install`.
 2. Copy `apps/admin/.env.example` to `apps/admin/.env.local`.
-3. Set the Supabase project URL and publishable key. Never put a service-role/secret key in this app.
+3. Set the Supabase URL and publishable key. Never put a service-role/secret key in this app.
 4. Start the dashboard: `npm run admin:dev`.
 5. Create a production bundle: `npm run admin:build`.
 
-## Implemented in this foundation
+## Implemented foundation
 
-- Supabase email/password sign-in and sign-out.
-- Trusted `app_metadata.role` gate for `admin` and `super_admin`; student accounts are rejected.
-- Responsive dashboard overview and live counts.
-- Initial CRUD workflows for categories, batches, platforms, and notifications.
-- Activate/deactivate controls using Supabase RLS-protected updates.
+- Supabase email/password sign-in; `admin` and `super_admin` roles only.
+- Responsive dashboard overview and counts.
+- Initial create/list/activate workflows for categories, batches, platforms, and notifications.
+- Learning content hierarchy: Platform → Batch → Subject → Chapter → Topic → Class.
+- Class video URL, PDF notes by URL/private-bucket upload, and quizzes by URL, HTML content, or private-bucket file upload.
+- Access-key generation (random or custom), bulk quantities, custom validity, lifetime keys, device limits including unlimited, reveal/copy, enable/disable, suspend/resume, extend, reset device associations, and soft-delete.
+- Key operations use existing database RPCs; database checks the trusted `app_metadata.role` claim.
 
 ## Security
 
-The browser only uses the Supabase publishable key. It does not contain a service-role key. Data operations depend on the project's existing RLS policies and `is_admin()` authorization. The separate `master-admin` Edge Function currently reserves user listing/invitation/role changes for `super_admin`.
+The browser only uses the Supabase publishable key. It does not contain a service-role key. Existing RLS policies and `is_admin()` protect database operations. Key plaintext is encrypted at rest and revealed only through the existing admin-only RPC. Student access continues through protected Edge Functions and signed URLs.
 
 ## Remaining work
 
-Editing/deleting content, video file upload, device-access management screens, app settings, activity log views, editing/deleting learning content, video file upload, and full end-to-end testing are not yet implemented. Do not deploy this foundation as a complete admin product until those areas and production build checks are complete.
+- Edit/delete workflows for learning content and the initial catalog records.
+- Video file upload and full device-access management screens.
+- App settings, activity log views, and remaining admin configuration screens.
+- Production build, type-check, browser QA, and end-to-end tests.
+
+This is still an in-progress foundation, not a production-ready release.
