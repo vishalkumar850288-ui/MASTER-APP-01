@@ -1,91 +1,39 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect,useMemo,useState } from "react";
 import { supabase } from "./lib/supabase";
-
-type Item = { id:string; title?:string; name?:string; platform_id?:string; batch_id?:string; subject_id?:string; chapter_id?:string; topic_id?:string; class_id?:string; is_active?:boolean; [key:string]:any };
-type Kind = "subject"|"chapter"|"topic"|"class"|"pdf"|"quiz";
+type Item={id:string;title?:string;name?:string;platform_id?:string;batch_id?:string;subject_id?:string;chapter_id?:string;topic_id?:string;class_id?:string;is_active?:boolean;[key:string]:any};
+type Kind="subject"|"chapter"|"topic"|"class"|"pdf"|"quiz";
 const labels:Record<Kind,string>={subject:"Subject",chapter:"Chapter",topic:"Topic",class:"Class",pdf:"PDF note",quiz:"Quiz"};
+const tables:Record<Kind,string>={subject:"subjects",chapter:"chapters",topic:"topics",class:"classes",pdf:"class_pdfs",quiz:"class_quizzes"};
 export default function ContentManager(){
  const [platforms,setPlatforms]=useState<Item[]>([]),[batches,setBatches]=useState<Item[]>([]),[subjects,setSubjects]=useState<Item[]>([]),[chapters,setChapters]=useState<Item[]>([]),[topics,setTopics]=useState<Item[]>([]),[classes,setClasses]=useState<Item[]>([]),[pdfs,setPdfs]=useState<Item[]>([]),[quizzes,setQuizzes]=useState<Item[]>([]);
  const [platform,setPlatform]=useState(""),[batch,setBatch]=useState(""),[subject,setSubject]=useState(""),[chapter,setChapter]=useState(""),[topic,setTopic]=useState(""),[classId,setClassId]=useState("");
  const [kind,setKind]=useState<Kind>("subject"),[quizMode,setQuizMode]=useState("link"),[title,setTitle]=useState(""),[url,setUrl]=useState(""),[html,setHtml]=useState(""),[file,setFile]=useState<File|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState("");
- async function load(){
-  if(!supabase)return;setBusy(true);setError("");
-  const names=["platforms","batches","subjects","chapters","topics","classes","class_pdfs","class_quizzes"];
-  const results=await Promise.all(names.map(n=>supabase!.from(n).select("*").is("deleted_at",null).order("created_at",{ascending:false}).limit(500)));
-  const bad=results.find(r=>r.error);if(bad?.error)setError(bad.error.message);
-  const setters=[setPlatforms,setBatches,setSubjects,setChapters,setTopics,setClasses,setPdfs,setQuizzes];
-  results.forEach((r,i)=>setters[i]((r.data??[]) as Item[]));setBusy(false);
- }
+ const [editing,setEditing]=useState<Item|null>(null),[editTitle,setEditTitle]=useState(""),[editUrl,setEditUrl]=useState(""),[editHtml,setEditHtml]=useState(""),[editMode,setEditMode]=useState("link"),[editFile,setEditFile]=useState<File|null>(null);
+ async function load(){if(!supabase)return;setBusy(true);setError("");const names=["platforms","batches","subjects","chapters","topics","classes","class_pdfs","class_quizzes"];const results=await Promise.all(names.map(n=>supabase!.from(n).select("*").is("deleted_at",null).order("created_at",{ascending:false}).limit(500)));const bad=results.find(r=>r.error);if(bad?.error)setError(bad.error.message);const setters=[setPlatforms,setBatches,setSubjects,setChapters,setTopics,setClasses,setPdfs,setQuizzes];results.forEach((r,i)=>setters[i]((r.data??[]) as Item[]));setBusy(false);}
  useEffect(()=>{load();},[]);
- const filteredBatches=useMemo(()=>batches.filter(x=>x.platform_id===platform),[batches,platform]);
- const filteredSubjects=useMemo(()=>subjects.filter(x=>x.batch_id===batch),[subjects,batch]);
- const filteredChapters=useMemo(()=>chapters.filter(x=>x.subject_id===subject),[chapters,subject]);
- const filteredTopics=useMemo(()=>topics.filter(x=>x.chapter_id===chapter),[topics,chapter]);
- const filteredClasses=useMemo(()=>classes.filter(x=>x.topic_id===topic),[classes,topic]);
+ const filteredBatches=useMemo(()=>batches.filter(x=>x.platform_id===platform),[batches,platform]),filteredSubjects=useMemo(()=>subjects.filter(x=>x.batch_id===batch),[subjects,batch]),filteredChapters=useMemo(()=>chapters.filter(x=>x.subject_id===subject),[chapters,subject]),filteredTopics=useMemo(()=>topics.filter(x=>x.chapter_id===chapter),[topics,chapter]),filteredClasses=useMemo(()=>classes.filter(x=>x.topic_id===topic),[classes,topic]),filteredPdfs=useMemo(()=>pdfs.filter(x=>x.class_id===classId),[pdfs,classId]),filteredQuizzes=useMemo(()=>quizzes.filter(x=>x.class_id===classId),[quizzes,classId]);
  function resetBelow(level:Kind){if(level==="subject"){setSubject("");setChapter("");setTopic("");setClassId("");}if(level==="chapter"){setChapter("");setTopic("");setClassId("");}if(level==="topic"){setTopic("");setClassId("");}}
- async function save(e:React.FormEvent){
-  e.preventDefault();if(!supabase)return;setBusy(true);setError("");setMessage("");
-  try{
-   const base={platform_id:platform};
-   let table="",payload:any={};
-   if(kind==="subject"){table="subjects";payload={...base,batch_id:batch,title};}
-   if(kind==="chapter"){table="chapters";payload={...base,subject_id:subject,title};}
-   if(kind==="topic"){table="topics";payload={...base,chapter_id:chapter,title};}
-   if(kind==="class"){table="classes";payload={...base,topic_id:topic,title,video_url:url.trim()||null,series_no:0};}
-   if(kind==="pdf"||kind==="quiz"){
-    if(kind==="pdf")table="class_pdfs";else table="class_quizzes";
-    payload={...base,class_id:classId,title};
-    if(file){
-     const path=`content/${platform}/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g,"_")}`;
-     const {error:uploadError}=await supabase.storage.from("master-protected").upload(path,file,{upsert:false,contentType:file.type||"application/octet-stream"});
-     if(uploadError)throw uploadError;payload.storage_path=path;
-    }
-    if(kind==="pdf"){if(!file&&!url.trim())throw new Error("Add a PDF URL or upload a PDF.");payload.url=url.trim()||null;}
-    if(kind==="quiz"){
-     if(quizMode==="html"){if(!html.trim())throw new Error("Paste the quiz HTML.");payload.quiz_type="html";payload.quiz_html=html;}
-     else if(quizMode==="file"){if(!file)throw new Error("Choose a quiz file.");payload.quiz_type="file";}
-     else{if(!file&&!url.trim())throw new Error("Enter a quiz URL or upload a file.");payload.quiz_type="link";payload.quiz_url=url.trim()||null;}
-    }
-   }
-   if(!title.trim())throw new Error("Please enter a title.");
-   const {error:insertError}=await supabase.from(table).insert(payload);if(insertError)throw insertError;
-   setMessage(labels[kind]+" added successfully.");setTitle("");setUrl("");setHtml("");setFile(null);await load();
-  }catch(err:any){setError(err.message||"Could not save this record.");}finally{setBusy(false);}
- }
- async function toggle(table:string,item:Item){if(!supabase)return;const {error:e}=await supabase.from(table).update({is_active:!item.is_active}).eq("id",item.id);if(e)setError(e.message);else await load();}
- const needsPlatform=true;
- return <section className="panel content-manager">
-  <div className="panel-head"><div><h3>Learning content</h3><p>Build the complete Batch → Subject → Chapter → Topic → Class structure and attach notes or quizzes.</p></div><button className="outline" onClick={load} disabled={busy}>↻ Refresh</button></div>
-  {error&&<div className="alert">{error}</div>}{message&&<div className="success">{message}</div>}
-  <div className="content-path">
-   <label>Platform<select value={platform} onChange={e=>{setPlatform(e.target.value);setBatch("");resetBelow("subject");}}><option value="">Choose platform</option>{platforms.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
-   <label>Batch<select value={batch} onChange={e=>{setBatch(e.target.value);resetBelow("subject");}} disabled={!platform}><option value="">Choose batch</option>{filteredBatches.map(x=><option key={x.id} value={x.id}>{x.title}</option>)}</select></label>
-   <label>Subject<select value={subject} onChange={e=>{setSubject(e.target.value);resetBelow("chapter");}} disabled={!batch}><option value="">Choose subject</option>{filteredSubjects.map(x=><option key={x.id} value={x.id}>{x.title}</option>)}</select></label>
-   <label>Chapter<select value={chapter} onChange={e=>{setChapter(e.target.value);resetBelow("topic");}} disabled={!subject}><option value="">Choose chapter</option>{filteredChapters.map(x=><option key={x.id} value={x.id}>{x.title}</option>)}</select></label>
-   <label>Topic<select value={topic} onChange={e=>{setTopic(e.target.value);setClassId("");}} disabled={!chapter}><option value="">Choose topic</option>{filteredTopics.map(x=><option key={x.id} value={x.id}>{x.title}</option>)}</select></label>
-   <label>Class<select value={classId} onChange={e=>setClassId(e.target.value)} disabled={!topic}><option value="">Choose class</option>{filteredClasses.map(x=><option key={x.id} value={x.id}>{x.title}</option>)}</select></label>
-  </div>
-  <form className="create-form" onSubmit={save}>
-   <label>What do you want to add?<select value={kind} onChange={e=>{setKind(e.target.value as Kind);setTitle("");setUrl("");setHtml("");setFile(null);}}>{Object.entries(labels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
-   <label>{labels[kind]} title<input required value={title} onChange={e=>setTitle(e.target.value)} placeholder={`Enter ${labels[kind].toLowerCase()} title`}/></label>
-   {(kind==="subject"||kind==="chapter"||kind==="topic"||kind==="class")&&<p className="hint">Parent selection is taken from the hierarchy above. Choose the matching parent before saving.</p>}
-   {kind==="class"&&<label>Video URL (optional)<input type="url" value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://…"/></label>}
-   {(kind==="pdf"||kind==="quiz")&&<><label>Class<select required value={classId} onChange={e=>setClassId(e.target.value)} disabled={!topic}><option value="">Select class</option>{filteredClasses.map(x=><option key={x.id} value={x.id}>{x.title}</option>)}</select></label>
-    {kind==="quiz"&&<label>Quiz format<select value={quizMode} onChange={e=>{setQuizMode(e.target.value);setFile(null);setUrl("");setHtml("");}}><option value="link">External link</option><option value="html">HTML quiz content</option><option value="file">Upload quiz file</option></select></label>}
-    {kind==="quiz"&&quizMode==="html"&&<label>Quiz HTML<textarea rows={7} value={html} onChange={e=>setHtml(e.target.value)} placeholder="Paste complete quiz HTML"/></label>}
-    {kind==="pdf"&&<label>PDF URL (optional if uploading)<input type="url" value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://…"/></label>}
-    {kind==="quiz"&&quizMode==="link"&&<label>Quiz URL (optional if uploading)<input type="url" value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://…"/></label>}
-    {(kind==="pdf"||(kind==="quiz"&&quizMode==="file"))&&<label>Upload file (private storage)<input type="file" accept={kind==="pdf"?".pdf,application/pdf":".html,.htm,application/pdf"} onChange={e=>setFile(e.target.files?.[0]??null)}/></label>}
-    <p className="hint">Uploaded files go to the private master-protected bucket. Student access is delivered through short-lived signed links.</p>
-   </>}
-   <div className="form-actions"><button className="primary" disabled={busy||!platform||((kind==="subject"&&!batch)||(kind==="chapter"&&!subject)||(kind==="topic"&&!chapter)||(kind==="class"&&!topic)||((kind==="pdf"||kind==="quiz")&&!classId))}>{busy?"Saving…":`＋ Add ${labels[kind]}`}</button></div>
-  </form>
-  <div className="content-summary"><h3>Current hierarchy</h3><div className="table-wrap"><table><thead><tr><th>Level</th><th>Records</th><th>Selected parent</th></tr></thead><tbody>
-   <tr><td>Subjects</td><td>{filteredSubjects.length}</td><td>{filteredBatches.find(x=>x.id===batch)?.title||"—"}</td></tr>
-   <tr><td>Chapters</td><td>{filteredChapters.length}</td><td>{filteredSubjects.find(x=>x.id===subject)?.title||"—"}</td></tr>
-   <tr><td>Topics</td><td>{filteredTopics.length}</td><td>{filteredChapters.find(x=>x.id===chapter)?.title||"—"}</td></tr>
-   <tr><td>Classes</td><td>{filteredClasses.length}</td><td>{filteredTopics.find(x=>x.id===topic)?.title||"—"}</td></tr>
-   <tr><td>PDF notes / Quizzes</td><td>{pdfs.filter(x=>x.class_id===classId).length} / {quizzes.filter(x=>x.class_id===classId).length}</td><td>{filteredClasses.find(x=>x.id===classId)?.title||"—"}</td></tr>
-  </tbody></table></div></div>
+ async function upload(file:File,folder:string){if(!supabase)throw new Error("Supabase not configured");const path=`${folder}/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g,"_")}`;const {error}=await supabase.storage.from("master-protected").upload(path,file,{upsert:false,contentType:file.type||"application/octet-stream"});if(error)throw error;return path;}
+ async function save(e:React.FormEvent){e.preventDefault();if(!supabase)return;setBusy(true);setError("");setMessage("");try{if(!title.trim())throw new Error("Please enter a title.");const base={platform_id:platform};let table=tables[kind],payload:any={};
+ if(kind==="subject")payload={...base,batch_id:batch,title:title.trim()};
+ if(kind==="chapter")payload={...base,subject_id:subject,title:title.trim()};
+ if(kind==="topic")payload={...base,chapter_id:chapter,title:title.trim()};
+ if(kind==="class"){payload={...base,topic_id:topic,title:title.trim(),video_url:url.trim()||null,series_no:0};if(file){payload.video_storage_path=await upload(file,"videos");payload.video_url=null;}}
+ if(kind==="pdf"||kind==="quiz"){payload={...base,class_id:classId,title:title.trim()};if(file)payload.storage_path=await upload(file,kind==="pdf"?"pdfs":"quizzes");if(kind==="pdf"){if(!file&&!url.trim())throw new Error("Add a PDF URL or upload a PDF.");payload.url=url.trim()||null;}else if(quizMode==="html"){if(!html.trim())throw new Error("Paste the quiz HTML.");payload.quiz_type="html";payload.quiz_html=html;}else if(quizMode==="file"){if(!file)throw new Error("Choose a quiz file.");payload.quiz_type="file";}else{if(!file&&!url.trim())throw new Error("Enter a quiz URL or upload a file.");payload.quiz_type="link";payload.quiz_url=url.trim()||null;}}
+ const {error}=await supabase.from(table).insert(payload);if(error)throw error;setMessage(labels[kind]+" added successfully.");setTitle("");setUrl("");setHtml("");setFile(null);await load();
+ }catch(err:any){setError(err.message||"Could not save this record.");}finally{setBusy(false);}}
+ function beginEdit(item:Item,k:Kind){setEditing({...item,__kind:k});setEditTitle(item.title||"");setEditUrl(k==="class"?item.video_url||"":k==="pdf"?item.url||"":item.quiz_url||"");setEditHtml(item.quiz_html||"");setEditMode(item.quiz_type||"link");setEditFile(null);}
+ async function saveEdit(e:React.FormEvent){e.preventDefault();if(!supabase||!editing)return;const k=editing.__kind as Kind;setBusy(true);setError("");try{const patch:any={title:editTitle.trim(),updated_at:new Date().toISOString()};if(!patch.title)throw new Error("Title is required.");if(k==="class"){patch.video_url=editUrl.trim()||null;if(editFile){patch.video_storage_path=await upload(editFile,"videos");patch.video_url=null;}}if(k==="pdf"){patch.url=editUrl.trim()||null;if(editFile)patch.storage_path=await upload(editFile,"pdfs");}if(k==="quiz"){patch.quiz_type=editMode;if(editMode==="html")patch.quiz_html=editHtml;else patch.quiz_url=editUrl.trim()||null;if(editFile)patch.storage_path=await upload(editFile,"quizzes");}const {error}=await supabase.from(tables[k]).update(patch).eq("id",editing.id);if(error)throw error;setMessage(labels[k]+" updated.");setEditing(null);await load();}catch(err:any){setError(err.message||"Update failed.");}finally{setBusy(false);}}
+ async function toggle(table:string,item:Item){if(!supabase)return;const {error}=await supabase.from(table).update({is_active:!item.is_active,updated_at:new Date().toISOString()}).eq("id",item.id);if(error)setError(error.message);else await load();}
+ async function remove(table:string,item:Item){if(!supabase||!window.confirm("Move this record to trash? It will no longer appear to students."))return;setBusy(true);const {error}=await supabase.from(table).update({deleted_at:new Date().toISOString(),is_active:false,updated_at:new Date().toISOString()}).eq("id",item.id);if(error)setError(error.message);else setMessage("Record moved to trash.");await load();}
+ function recordList(titleText:string,items:Item[],table:string,k:Kind){return <div className="managed-list"><h4>{titleText} <small>({items.length})</small></h4>{items.map(item=><div className="managed-row" key={item.id}><div><b>{item.title}</b><small>{item.is_active===false?"Inactive":"Published"}{k==="class"&&item.video_storage_path?" · Uploaded video":k==="class"&&item.video_url?" · Video URL":""}</small></div><div className="row-actions"><button className="text-button" onClick={()=>beginEdit(item,k)}>Edit</button><button className="text-button" onClick={()=>toggle(table,item)}>{item.is_active===false?"Activate":"Deactivate"}</button><button className="text-button danger" onClick={()=>remove(table,item)}>Delete</button></div></div>)}{items.length===0&&<p className="hint">No records at this level yet.</p>}</div>}
+ return <section className="panel content-manager"><div className="panel-head"><div><h3>Learning content</h3><p>Manage the hierarchy, edit records, upload videos, and attach PDFs or quizzes.</p></div><button className="outline" onClick={load} disabled={busy}>↻ Refresh</button></div>{error&&<div className="alert">{error}</div>}{message&&<div className="success">{message}</div>}
+ <div className="content-path"><label>Platform<select value={platform} onChange={e=>{setPlatform(e.target.value);setBatch("");resetBelow("subject");}}><option value="">Choose platform</option>{platforms.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label><label>Batch<select value={batch} onChange={e=>{setBatch(e.target.value);resetBelow("subject");}} disabled={!platform}><option value="">Choose batch</option>{filteredBatches.map(x=><option key={x.id} value={x.id}>{x.title}</option>)}</select></label><label>Subject<select value={subject} onChange={e=>{setSubject(e.target.value);resetBelow("chapter");}} disabled={!batch}><option value="">Choose subject</option>{filteredSubjects.map(x=><option key={x.id} value={x.id}>{x.title}</option>)}</select></label><label>Chapter<select value={chapter} onChange={e=>{setChapter(e.target.value);resetBelow("topic");}} disabled={!subject}><option value="">Choose chapter</option>{filteredChapters.map(x=><option key={x.id} value={x.id}>{x.title}</option>)}</select></label><label>Topic<select value={topic} onChange={e=>{setTopic(e.target.value);setClassId("");}} disabled={!chapter}><option value="">Choose topic</option>{filteredTopics.map(x=><option key={x.id} value={x.id}>{x.title}</option>)}</select></label><label>Class<select value={classId} onChange={e=>setClassId(e.target.value)} disabled={!topic}><option value="">Choose class</option>{filteredClasses.map(x=><option key={x.id} value={x.id}>{x.title}</option>)}</select></label></div>
+ <form className="create-form" onSubmit={save}><label>What do you want to add?<select value={kind} onChange={e=>{setKind(e.target.value as Kind);setTitle("");setUrl("");setHtml("");setFile(null);}}>{Object.entries(labels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label><label>{labels[kind]} title<input required value={title} onChange={e=>setTitle(e.target.value)} placeholder={`Enter ${labels[kind].toLowerCase()} title`}/></label>
+ {kind==="class"&&<><label>Video URL (optional)<input type="url" value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://…"/></label><label>Upload video (MP4 / WebM / MOV, max 512 MB)<input type="file" accept="video/mp4,video/webm,video/quicktime" onChange={e=>setFile(e.target.files?.[0]??null)}/></label></>}
+ {(kind==="pdf"||kind==="quiz")&&<><label>Class<select required value={classId} onChange={e=>setClassId(e.target.value)} disabled={!topic}><option value="">Select class</option>{filteredClasses.map(x=><option key={x.id} value={x.id}>{x.title}</option>)}</select></label>{kind==="quiz"&&<label>Quiz format<select value={quizMode} onChange={e=>{setQuizMode(e.target.value);setFile(null);setUrl("");setHtml("");}}><option value="link">External link</option><option value="html">HTML quiz content</option><option value="file">Upload quiz file</option></select></label>}{kind==="quiz"&&quizMode==="html"&&<label>Quiz HTML<textarea rows={7} value={html} onChange={e=>setHtml(e.target.value)} placeholder="Paste complete quiz HTML"/></label>}{kind==="pdf"&&<label>PDF URL (optional if uploading)<input type="url" value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://…"/></label>}{kind==="quiz"&&quizMode==="link"&&<label>Quiz URL (optional if uploading)<input type="url" value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://…"/></label>}{(kind==="pdf"||(kind==="quiz"&&quizMode==="file"))&&<label>Upload file (private storage)<input type="file" accept={kind==="pdf"?".pdf,application/pdf":".html,.htm,application/pdf"} onChange={e=>setFile(e.target.files?.[0]??null)}/></label>}<p className="hint">Files upload to the private master-protected bucket and are delivered to students using signed links.</p></>}
+ <div className="form-actions"><button className="primary" disabled={busy||!platform||((kind==="subject"&&!batch)||(kind==="chapter"&&!subject)||(kind==="topic"&&!chapter)||(kind==="class"&&!topic)||((kind==="pdf"||kind==="quiz")&&!classId))}>{busy?"Saving…":`＋ Add ${labels[kind]}`}</button></div></form>
+ {editing&&<form className="edit-card" onSubmit={saveEdit}><div className="panel-head"><h3>Edit {labels[editing.__kind as Kind]}</h3><button type="button" className="outline" onClick={()=>setEditing(null)}>Cancel</button></div><label>Title<input required value={editTitle} onChange={e=>setEditTitle(e.target.value)}/></label>{(editing.__kind==="class"||editing.__kind==="pdf"||(editing.__kind==="quiz"&&editMode!=="html"))&&<label>{editing.__kind==="class"?"Video URL":editing.__kind==="pdf"?"PDF URL":"Quiz URL"}<input type="url" value={editUrl} onChange={e=>setEditUrl(e.target.value)}/></label>}{editing.__kind==="quiz"&&<><label>Quiz format<select value={editMode} onChange={e=>setEditMode(e.target.value)}><option value="link">Link</option><option value="html">HTML</option><option value="file">File</option></select></label>{editMode==="html"&&<label>HTML content<textarea rows={7} value={editHtml} onChange={e=>setEditHtml(e.target.value)}/></label>}</>}{(editing.__kind==="class"||editing.__kind==="pdf"||editing.__kind==="quiz")&&<label>Replace uploaded file (optional)<input type="file" accept={editing.__kind==="class"?"video/mp4,video/webm,video/quicktime":editing.__kind==="pdf"?".pdf,application/pdf":".html,.htm,application/pdf"} onChange={e=>setEditFile(e.target.files?.[0]??null)}/></label>}<button className="primary" disabled={busy}>{busy?"Saving…":"Save changes"}</button></form>}
+ <div className="managed-content">{recordList("Subjects",filteredSubjects,"subjects","subject")}{recordList("Chapters",filteredChapters,"chapters","chapter")}{recordList("Topics",filteredTopics,"topics","topic")}{recordList("Classes",filteredClasses,"classes","class")}{recordList("PDF Notes",filteredPdfs,"class_pdfs","pdf")}{recordList("Quizzes",filteredQuizzes,"class_quizzes","quiz")}</div>
  </section>;
 }
