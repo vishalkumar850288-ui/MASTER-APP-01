@@ -104,7 +104,7 @@ export default function ContentBrowser({ batchId, platformId, credentials, color
       if (!result.url) throw new Error('This media is not available yet.');
       await Linking.openURL(result.url);
     } catch (reason) {
-      Alert.alert('Unable to open', reason instanceof Error ? reason.message : 'Please try again.');
+      Alert.alert(title || 'Unable to open', reason instanceof Error ? reason.message : 'Please try again.');
     } finally {
       setOpeningMedia('');
     }
