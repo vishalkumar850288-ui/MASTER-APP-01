@@ -21,7 +21,8 @@ export default function KeyManager(){
   e.preventDefault();if(!supabase)return;setBusy(true);setError("");setNotice("");setGenerated([]);
   const q=Number(quantity);if(!Number.isInteger(q)||q<1||q>1000){setError("Quantity must be 1–1000.");setBusy(false);return;}
   if(custom.trim()&&q!==1){setError("Custom key can only be generated one at a time.");setBusy(false);return;}
-  const minutes=validity==="lifetime"?null:validity==="custom"?Number(customMinutes):Number(validity);if(minutes!==null&&(!Number.isInteger(minutes)||minutes<1||minutes>5256000)){setError("Custom validity must be 1 to 5,255,200 minutes.");setBusy(false);return;}\n  const {data,error}=await supabase.rpc("generate_keys",{p_quantity:q,p_validity_minutes:minutes,p_device_limit:devices==="unlimited"?null:Number(devices),p_label:label.trim()||null,p_custom_key:custom.trim()||null});
+  const minutes=validity==="lifetime"?null:validity==="custom"?Number(customMinutes):Number(validity);if(minutes!==null&&(!Number.isInteger(minutes)||minutes<1||minutes>5256000)){setError("Custom validity must be 1 to 5,255,200 minutes.");setBusy(false);return;}
+  const {data,error}=await supabase.rpc("generate_keys",{p_quantity:q,p_validity_minutes:minutes,p_device_limit:devices==="unlimited"?null:Number(devices),p_label:label.trim()||null,p_custom_key:custom.trim()||null});
   if(error)setError(error.message);else{setGenerated((data??[]) as Generated[]);setCustom("");setNotice(`${(data??[]).length} key(s) generated. Copy and store them safely; plaintext is shown only here.`);await load();}
   setBusy(false);
  }
