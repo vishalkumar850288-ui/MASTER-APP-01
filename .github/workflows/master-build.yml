@@ -1,5 +1,6 @@
 name: MASTER build checks
 on:
+  workflow_dispatch:
   push:
     branches: [fresh-build]
   pull_request:
