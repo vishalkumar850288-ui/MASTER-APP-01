@@ -3,7 +3,7 @@ import { supabase } from "./lib/supabase";
 type KeyRow={id:string;key_type:string;label:string|null;status:string;validity_minutes:number|null;device_limit:number|null;created_at:string;deleted_at:string|null};
 type Generated={out_key_id:string;out_key_text:string};
 export default function KeyManager(){
- const [rows,setRows]=useState<KeyRow[]>([]),[quantity,setQuantity]=useState("1"),[validity,setValidity]=useState("1440"),[devices,setDevices]=useState("1"),[label,setLabel]=useState(""),[custom,setCustom]=useState("");
+ const [rows,setRows]=useState<KeyRow[]>([]),[quantity,setQuantity]=useState("1"),[validity,setValidity]=useState("1440"),[customMinutes,setCustomMinutes]=useState("60"),[devices,setDevices]=useState("1"),[label,setLabel]=useState(""),[custom,setCustom]=useState("");
  const [generated,setGenerated]=useState<Generated[]>([]),[revealed,setRevealed]=useState<Record<string,string>>({}),[redeemed,setRedeemed]=useState<Record<string,number>>({});
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState(""),[filter,setFilter]=useState("all");
  async function load(){
@@ -21,7 +21,7 @@ export default function KeyManager(){
   e.preventDefault();if(!supabase)return;setBusy(true);setError("");setNotice("");setGenerated([]);
   const q=Number(quantity);if(!Number.isInteger(q)||q<1||q>1000){setError("Quantity must be 1–1000.");setBusy(false);return;}
   if(custom.trim()&&q!==1){setError("Custom key can only be generated one at a time.");setBusy(false);return;}
-  const {data,error}=await supabase.rpc("generate_keys",{p_quantity:q,p_validity_minutes:validity==="lifetime"?null:Number(validity),p_device_limit:devices==="unlimited"?null:Number(devices),p_label:label.trim()||null,p_custom_key:custom.trim()||null});
+  const minutes=validity==="lifetime"?null:validity==="custom"?Number(customMinutes):Number(validity);if(minutes!==null&&(!Number.isInteger(minutes)||minutes<1||minutes>5256000)){setError("Custom validity must be 1 to 5,255,200 minutes.");setBusy(false);return;}\n  const {data,error}=await supabase.rpc("generate_keys",{p_quantity:q,p_validity_minutes:minutes,p_device_limit:devices==="unlimited"?null:Number(devices),p_label:label.trim()||null,p_custom_key:custom.trim()||null});
   if(error)setError(error.message);else{setGenerated((data??[]) as Generated[]);setCustom("");setNotice(`${(data??[]).length} key(s) generated. Copy and store them safely; plaintext is shown only here.`);await load();}
   setBusy(false);
  }
@@ -50,7 +50,7 @@ export default function KeyManager(){
    <h3>Generate new keys</h3>
    <div className="key-fields">
     <label>Quantity (1–1000)<input type="number" min="1" max="1000" value={quantity} onChange={e=>setQuantity(e.target.value)} required/></label>
-    <label>Validity<select value={validity} onChange={e=>setValidity(e.target.value)}><option value="1440">24 hours</option><option value="10080">7 days</option><option value="43200">30 days</option><option value="129600">90 days</option><option value="525600">365 days</option><option value="lifetime">Lifetime / unlimited time</option></select></label>
+    <label>Validity<select value={validity} onChange={e=>setValidity(e.target.value)}><option value="1440">24 hours</option><option value="10080">7 days</option><option value="43200">30 days</option><option value="129600">90 days</option><option value="525600">365 days</option><option value="custom">Custom minutes</option><option value="lifetime">Lifetime / unlimited time</option></select></label>{validity==="custom"&&<label>Custom validity (minutes)<input type="number" min="1" max="5256000" value={customMinutes} onChange={e=>setCustomMinutes(e.target.value)} required/></label>}
     <label>Device limit<select value={devices} onChange={e=>setDevices(e.target.value)}><option value="1">1 device</option><option value="2">2 devices</option><option value="3">3 devices</option><option value="5">5 devices</option><option value="10">10 devices</option><option value="unlimited">Unlimited devices</option></select></label>
     <label>Batch label (optional)<input value={label} onChange={e=>setLabel(e.target.value)} maxLength={120} placeholder="e.g. December campaign"/></label>
     <label className="wide">Custom key (optional)<input value={custom} onChange={e=>setCustom(e.target.value)} placeholder="Leave blank for secure random keys"/></label>
