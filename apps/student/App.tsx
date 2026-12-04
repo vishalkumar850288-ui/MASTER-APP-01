@@ -1,23 +1,14 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TextInput,
   TouchableOpacity, View, useColorScheme,
 } from 'react-native';
 import { StatusBar as ExpoStatusBar } from 'expo-status-bar';
+import { loadHomeData, HomeBatch, HomeCategory, HomePlatform } from './src/lib/masterApi';
 
 type Tab = 'Home' | 'Saved' | 'Validity';
 type Theme = 'light' | 'dark';
-type Tile = { id: string; title: string; subtitle: string; kind: 'batch' | 'platform'; tag?: string };
-
-const batchTiles: Tile[] = [
-  { id: 'b1', title: 'SSC Foundation', subtitle: 'Complete preparation', kind: 'batch', tag: 'POPULAR' },
-  { id: 'b2', title: 'Railway Group D', subtitle: 'Practice + classes', kind: 'batch' },
-  { id: 'b3', title: 'Police Exams', subtitle: 'Exam focused learning', kind: 'batch' },
-];
-const platformTiles: Tile[] = [
-  { id: 'p1', title: 'Parmar SSC', subtitle: 'Open learning platform', kind: 'platform' },
-  { id: 'p2', title: 'Study Material', subtitle: 'Resources and updates', kind: 'platform' },
-];
+type Tile = { id: string; title: string; subtitle: string; kind: 'batch' | 'platform'; tag?: string; platformId?: string; categoryId?: string | null };
 
 export default function App() {
   const systemTheme = useColorScheme();
@@ -27,11 +18,27 @@ export default function App() {
   const [saved, setSaved] = useState<string[]>([]);
   const [menuOpen, setMenuOpen] = useState(false);
   const [selected, setSelected] = useState<Tile | null>(null);
+  const [categories, setCategories] = useState<HomeCategory[]>([]);
+  const [batches, setBatches] = useState<HomeBatch[]>([]);
+  const [platforms, setPlatforms] = useState<HomePlatform[]>([]);
+  const [homeLoading, setHomeLoading] = useState(true);
+  const [homeError, setHomeError] = useState('');
+  useEffect(() => {
+    let active = true;
+    loadHomeData().then(data => {
+      if (active) { setCategories(data.categories); setBatches(data.batches); setPlatforms(data.platforms); setHomeError(''); }
+    }).catch(error => {
+      if (active) setHomeError(error instanceof Error ? error.message : 'Could not load MASTER content.');
+    }).finally(() => { if (active) setHomeLoading(false); });
+    return () => { active = false; };
+  }, []);
   const dark = theme === 'dark';
   const c = dark ? palette.dark : palette.light;
 
-  const filteredBatches = useMemo(() => batchTiles.filter(x => x.title.toLowerCase().includes(search.toLowerCase())), [search]);
-  const filteredPlatforms = useMemo(() => platformTiles.filter(x => x.title.toLowerCase().includes(search.toLowerCase())), [search]);
+  const batchTiles: Tile[] = useMemo(() => batches.map(item => ({ id:item.id, title:item.title, subtitle:categories.find(category=>category.id===item.category_id)?.name ?? 'Batch', kind:'batch', tag:item.is_featured?'FEATURED':undefined, platformId:item.platform_id, categoryId:item.category_id })),[batches,categories]);
+  const platformTiles: Tile[] = useMemo(() => platforms.map(item => ({ id:item.id, title:item.name, subtitle:item.is_free?'Free platform':item.platform_type, kind:'platform', platformId:item.id })),[platforms]);
+  const filteredBatches = useMemo(() => batchTiles.filter(x=>x.title.toLowerCase().includes(search.toLowerCase())),[batchTiles,search]);
+  const filteredPlatforms = useMemo(() => platformTiles.filter(x=>x.title.toLowerCase().includes(search.toLowerCase())),[platformTiles,search]);
   const toggleSaved = (id: string) => setSaved(old => old.includes(id) ? old.filter(x => x !== id) : [...old, id]);
 
   const TileCard = ({ item }: { item: Tile }) => {
@@ -98,13 +105,16 @@ export default function App() {
             <TextInput value={search} onChangeText={setSearch} placeholder="Search batches and platforms" placeholderTextColor={c.muted} style={[styles.searchInput, { color: c.text }]} />
             {search.length > 0 ? <TouchableOpacity onPress={() => setSearch('')}><Text style={{ color: c.muted }}>✕</Text></TouchableOpacity> : null}
           </View>
-          <Section title="Batches" action="Explore all">
-            {filteredBatches.map(item => <TileCard key={item.id} item={item} />)}
-            {filteredBatches.length === 0 ? <Text style={[styles.empty, { color: c.muted }]}>No batches found.</Text> : null}
+          <Section title="Batches">
+            {homeLoading ? <Text style={[styles.empty,{color:c.muted}]}>Loading batches…</Text> : null}
+            {!homeLoading && filteredBatches.length===0 ? <Text style={[styles.empty,{color:c.muted}]}>{homeError || 'No batches available yet.'}</Text> : null}
+            {categories.map(category => { const items=filteredBatches.filter(item=>item.categoryId===category.id); return items.length ? <View key={category.id} style={{marginBottom:10}}><Text style={{color:c.muted,fontSize:12,fontWeight:'800',marginBottom:9}}>{category.name}</Text>{items.map(item=><TileCard key={item.id} item={item}/>)}</View> : null; })}
+            {filteredBatches.filter(item=>!item.categoryId || !categories.some(category=>category.id===item.categoryId)).map(item=><TileCard key={item.id} item={item}/>)}
           </Section>
-          <Section title="Platforms" action="Explore all">
-            {filteredPlatforms.map(item => <TileCard key={item.id} item={item} />)}
-            {filteredPlatforms.length === 0 ? <Text style={[styles.empty, { color: c.muted }]}>No platforms found.</Text> : null}
+          <Section title="Platforms">
+            {homeLoading ? <Text style={[styles.empty,{color:c.muted}]}>Loading platforms…</Text> : null}
+            {filteredPlatforms.map(item=><TileCard key={item.id} item={item}/>)}
+            {!homeLoading && filteredPlatforms.length===0 ? <Text style={[styles.empty,{color:c.muted}]}>No platforms available yet.</Text> : null}
           </Section>
           <Text style={[styles.footerNote, { color: c.muted }]}>MASTER • Learn with clarity</Text>
         </ScrollView>
