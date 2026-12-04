@@ -35,7 +35,6 @@ export async function getOrCreateInstallation(): Promise<InstallationCredentials
   // Save before registration so a transient network failure can safely retry
   // with exactly the same identity and token.
   await SecureStore.setItemAsync(CREDENTIALS_KEY, JSON.stringify(credentials));
-  await registerInstallation(credentials);
   return credentials;
 }
 
