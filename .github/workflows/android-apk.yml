@@ -49,8 +49,6 @@ jobs:
                   break
           else:
               raise SystemExit('Expo entryFile configuration was not found')
-          # Force the React Native Gradle plugin to embed the JS bundle in the
-          # debug APK. Otherwise debug builds expect Metro on port 8081.
           updated = []
           inserted = False
           for line in lines:
@@ -60,11 +58,10 @@ jobs:
                   inserted = True
           if not inserted:
               raise SystemExit('React Gradle configuration block was not found')
-          gradle.write_text('\n'.join(updated) + '\n')
+          gradle.write_text('\\n'.join(updated) + '\\n')
           print('Configured embedded JS bundle for debug APK')
           PY
           test -f ../../../node_modules/expo/AppEntry.js
-
 
       - name: Build installable debug APK
         working-directory: apps/student/android
@@ -72,17 +69,8 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
           APK=app/build/outputs/apk/debug/app-debug.apk
-          unzip -l "$APK" | grep -E 'assets/index.android.bundle|assets/index.android.bundle.hbc'
-          unzip -l "$APK" | grep -qE 'assets/index.android.bundle(\.hbc)?
-
-      - name: Upload MASTER APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: MASTER-Android-debug-APK
-          path: apps/student/android/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 14
-
+          unzip -l "$APK" | grep -E 'assets/index.android.bundle(\.hbc)?$'
+          unzip -l "$APK" | grep -qE 'assets/index.android.bundle(\.hbc)?$'
 
       - name: Upload MASTER APK
         uses: actions/upload-artifact@v4
