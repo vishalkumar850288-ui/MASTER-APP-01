@@ -1,0 +1,43 @@
+name: Publish MASTER Admin website
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [fresh-build]
+    paths:
+      - 'apps/admin/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/deploy-admin.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: master-admin-publish
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install workspace dependencies
+        run: npm install --no-audit --no-fund
+      - name: Build Admin website
+        run: npm run admin:build
+        env:
+          VITE_SUPABASE_URL: https://zpmujiezbqbzxlpbgnhh.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_05u5iihHBMMvaGidSIpsiQ_8W3-P-1n
+      - name: Publish website files to gh-pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_branch: gh-pages
+          publish_dir: apps/admin/dist
+          force_orphan: true
