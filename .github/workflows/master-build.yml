@@ -25,6 +25,8 @@ jobs:
         with:
           node-version: 22
       - uses: actions/configure-pages@v5
+        with:
+          enablement: true
       - name: Install workspace dependencies
         run: npm install --no-audit --no-fund
       - name: Build Admin website
