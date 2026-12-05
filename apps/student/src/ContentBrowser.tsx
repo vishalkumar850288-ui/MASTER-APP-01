@@ -15,7 +15,6 @@ type ClassResources = { pdfs: ContentItem[]; quizzes: ContentItem[] };
 
 type Props = {
   batchId: string;
-  platformId: string;
   credentials: InstallationCredentials | null;
   colors: { card: string; text: string; muted: string; border: string; blue: string };
   onExit: () => void;
@@ -35,7 +34,7 @@ const parentKey: Record<Level, 'batch_id' | 'subject_id' | 'chapter_id' | 'topic
   classes: 'topic_id',
 };
 
-export default function ContentBrowser({ batchId, platformId, credentials, colors, onExit }: Props) {
+export default function ContentBrowser({ batchId, credentials, colors, onExit }: Props) {
   const [level, setLevel] = useState<Level>('subjects');
   const [parentId, setParentId] = useState(batchId);
   const [items, setItems] = useState<ContentItem[]>([]);
@@ -57,11 +56,11 @@ export default function ContentBrowser({ batchId, platformId, credentials, color
     setRefreshing(true);
     try {
       if (selectedClass) {
-        const result = await loadProtectedContent(credentials, platformId, 'class_resources', { class_id: selectedClass.id });
+        const result = await loadProtectedContent(credentials, batchId, 'class_resources', { batch_id: batchId, class_id: selectedClass.id });
         setResources({ pdfs: result.pdfs ?? [], quizzes: result.quizzes ?? [] });
       } else {
         const parent = { [parentKey[level]]: parentId } as { batch_id?: string; subject_id?: string; chapter_id?: string; topic_id?: string };
-        const result = await loadProtectedContent(credentials, platformId, level, parent);
+        const result = await loadProtectedContent(credentials, batchId, level, { batch_id: batchId, ...parent });
         setItems(result.items ?? []);
       }
       setError('');
@@ -77,12 +76,12 @@ export default function ContentBrowser({ batchId, platformId, credentials, color
     let active = true;
     setLoading(true);
     setError('');
-    loadProtectedContent(credentials, platformId, 'subjects', { batch_id: batchId })
+    loadProtectedContent(credentials, batchId, 'subjects', { batch_id: batchId })
       .then(result => { if (active) setItems(result.items ?? []); })
       .catch(reason => { if (active) setError(reason instanceof Error ? reason.message : 'Could not load subjects.'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [batchId, platformId, credentials]);
+  }, [batchId, credentials]);
 
   const openItem = async (item: ContentItem) => {
     if (!credentials) return;
@@ -90,7 +89,7 @@ export default function ContentBrowser({ batchId, platformId, credentials, color
       setLoading(true);
       setError('');
       try {
-        const result = await loadProtectedContent(credentials, platformId, 'class_resources', { class_id: item.id });
+        const result = await loadProtectedContent(credentials, batchId, 'class_resources', { batch_id: batchId, class_id: item.id });
         const classIndex = items.findIndex(entry => entry.id === item.id);
         setSelectedClass(item);
         setNextClass(classIndex >= 0 ? items[classIndex + 1] ?? null : null);
@@ -111,7 +110,7 @@ export default function ContentBrowser({ batchId, platformId, credentials, color
       const parent = { [parentKey[target]]: item.id } as {
         batch_id?: string; subject_id?: string; chapter_id?: string; topic_id?: string;
       };
-      const result = await loadProtectedContent(credentials, platformId, target, parent);
+      const result = await loadProtectedContent(credentials, batchId, target, { batch_id: batchId, ...parent });
       setHistory(old => [...old, { title: level[0].toUpperCase() + level.slice(1), level, parentId, items }]);
       setLevel(target);
       setParentId(item.id);
@@ -128,7 +127,7 @@ export default function ContentBrowser({ batchId, platformId, credentials, color
     setOpeningMedia(id);
     setError('');
     try {
-      const result = await refreshProtectedMedia(credentials, platformId, kind, id);
+      const result = await refreshProtectedMedia(credentials, batchId, kind, id);
       if (!result.url) throw new Error('This media is not available yet.');
       if (kind === 'video') setVideoUrl(result.url);
       else {
@@ -150,8 +149,8 @@ export default function ContentBrowser({ batchId, platformId, credentials, color
     setError('');
     try {
       const [media, result] = await Promise.all([
-        refreshProtectedMedia(credentials, platformId, 'video', target.id),
-        loadProtectedContent(credentials, platformId, 'class_resources', { class_id: target.id }),
+        refreshProtectedMedia(credentials, batchId, 'video', target.id),
+        loadProtectedContent(credentials, batchId, 'class_resources', { batch_id: batchId, class_id: target.id }),
       ]);
       if (!media.url) throw new Error('Next video is not available yet.');
       const classIndex = items.findIndex(entry => entry.id === target.id);
