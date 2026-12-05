@@ -86,9 +86,15 @@ export default function App() {
     setKeyBusy(true);
     try {
       const result = await redeemAccessKey(installation, keyInput.trim());
-      setAccessStatus(result);
-      if (result.has_access) { setKeyInput(''); Alert.alert('Access activated', 'Your MASTER access has been updated.'); }
-      else Alert.alert('Key not activated', result.error || 'Please check the key and try again.');
+      if (result.ok) {
+        const refreshed = await getAccessStatus(installation);
+        setAccessStatus(refreshed);
+        if (refreshed.has_access) { setKeyInput(''); Alert.alert('Access activated', 'Your MASTER access is active on this device.'); }
+        else Alert.alert('Key redeemed', 'The key was accepted, but access status could not be confirmed. Please refresh.');
+      } else {
+        setAccessStatus(result);
+        Alert.alert('Key not activated', result.error || 'Please check the key and try again.');
+      }
     } catch (error) {
       Alert.alert('Verification failed', error instanceof Error ? error.message : 'Please try again.');
     } finally { setKeyBusy(false); }
