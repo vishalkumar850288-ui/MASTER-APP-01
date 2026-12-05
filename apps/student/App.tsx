@@ -12,7 +12,7 @@ import ContentBrowser from './src/ContentBrowser';
 
 type Tab = 'Home' | 'Saved' | 'Validity' | 'Notifications';
 type Theme = 'light' | 'dark';
-type Tile = { id: string; title: string; subtitle: string; kind: 'batch' | 'platform'; tag?: string; platformId?: string; categoryId?: string | null };
+type Tile = { id: string; title: string; subtitle: string; kind: 'batch' | 'platform'; tag?: string; categoryId?: string | null };
 
 function MasterApp() {
   const systemTheme = useColorScheme();
@@ -137,7 +137,7 @@ function MasterApp() {
   const dark = theme === 'dark';
   const c = dark ? palette.dark : palette.light;
 
-  const batchTiles: Tile[] = useMemo(() => batches.map(item => ({ id:item.id, title:item.title, subtitle:categories.find(category=>category.id===item.category_id)?.name ?? 'Batch', kind:'batch', tag:item.is_featured?'FEATURED':undefined, platformId:item.platform_id, categoryId:item.category_id })),[batches,categories]);
+  const batchTiles: Tile[] = useMemo(() => batches.map(item => ({ id:item.id, title:item.title, subtitle:categories.find(category=>category.id===item.category_id)?.name ?? 'Batch', kind:'batch', tag:item.is_featured?'FEATURED':undefined, categoryId:item.category_id })),[batches,categories]);
   const platformTiles: Tile[] = useMemo(() => platforms.map(item => ({ id:item.id, title:item.name, subtitle:item.is_free?'Free platform':item.platform_type, kind:'platform', platformId:item.id })),[platforms]);
   const filteredBatches = useMemo(() => batchTiles.filter(x=>x.title.toLowerCase().includes(search.toLowerCase())),[batchTiles,search]);
   const filteredPlatforms = useMemo(() => platformTiles.filter(x=>x.title.toLowerCase().includes(search.toLowerCase())),[platformTiles,search]);
@@ -326,9 +326,9 @@ function MasterApp() {
           {selected.kind !== 'platform' ? <View style={styles.detailTopBar}>
             <TouchableOpacity onPress={() => setSelected(null)} style={styles.backRow}><Text style={{ color: c.blue, fontSize: 16 }}>‹  Back</Text></TouchableOpacity>
           </View> : null}
-          {selected.kind === 'batch' && selected.platformId ? (
+          {selected.kind === 'batch' ? (
             <View style={{flex:1,minHeight:0}}>
-              <ContentBrowser batchId={selected.id} platformId={selected.platformId} credentials={installation} colors={c} onExit={() => setSelected(null)} />
+              <ContentBrowser batchId={selected.id} credentials={installation} colors={c} onExit={() => setSelected(null)} />
             </View>
           ) : selected.kind === 'platform' ? (() => {
             const platform = platforms.find(item => item.id === selected.id);
