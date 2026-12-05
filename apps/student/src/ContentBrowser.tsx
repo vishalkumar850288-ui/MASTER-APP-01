@@ -18,6 +18,7 @@ type Props = {
   platformId: string;
   credentials: InstallationCredentials | null;
   colors: { card: string; text: string; muted: string; border: string; blue: string };
+  onExit: () => void;
 };
 
 const nextLevel: Record<Level, Level | null> = {
@@ -34,7 +35,7 @@ const parentKey: Record<Level, 'batch_id' | 'subject_id' | 'chapter_id' | 'topic
   classes: 'topic_id',
 };
 
-export default function ContentBrowser({ batchId, platformId, credentials, colors }: Props) {
+export default function ContentBrowser({ batchId, platformId, credentials, colors, onExit }: Props) {
   const [level, setLevel] = useState<Level>('subjects');
   const [parentId, setParentId] = useState(batchId);
   const [items, setItems] = useState<ContentItem[]>([]);
@@ -165,10 +166,11 @@ export default function ContentBrowser({ batchId, platformId, credentials, color
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       if (resourceKind || selectedClass || history.length > 0) { goBack(); return true; }
-      return false;
+      onExit();
+      return true;
     });
     return () => subscription.remove();
-  }, [resourceKind, selectedClass, history, goBack]);
+  }, [resourceKind, selectedClass, history, goBack, onExit]);
 
   const heading = selectedClass ? selectedClass.title : level[0].toUpperCase() + level.slice(1);
   const resourceCard = (item: ContentItem, kind: 'pdf' | 'quiz') => (
