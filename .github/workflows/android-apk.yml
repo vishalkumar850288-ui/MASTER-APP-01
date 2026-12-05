@@ -35,6 +35,14 @@ jobs:
         working-directory: apps/student
         run: npx expo prebuild --platform android --no-install
 
+      - name: Inspect generated Gradle paths
+        working-directory: apps/student/android
+        run: |
+          echo '--- app/build.gradle (first 45 lines) ---'
+          nl -ba app/build.gradle | sed -n '1,45p'
+          echo '--- Node module resolution ---'
+          node -e "console.log('cwd=' + process.cwd()); console.log('expo=' + require.resolve('expo/package.json')); console.log('react-native=' + require.resolve('react-native/package.json'))"
+
       - name: Build installable debug APK
         working-directory: apps/student/android
         run: |
