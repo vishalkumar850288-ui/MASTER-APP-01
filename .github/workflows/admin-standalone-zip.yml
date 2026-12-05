@@ -1,0 +1,36 @@
+name: MASTER Admin standalone ZIP
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [fresh-build]
+    paths:
+      - "apps/admin/**"
+      - ".github/workflows/admin-standalone-zip.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  package-admin:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Package Admin Panel only
+        run: |
+          mkdir -p release
+          cp -a apps/admin release/MASTER-Admin-Panel
+          rm -rf release/MASTER-Admin-Panel/node_modules release/MASTER-Admin-Panel/dist
+          cd release
+          zip -qr MASTER-Admin-Panel.zip MASTER-Admin-Panel
+          unzip -t MASTER-Admin-Panel.zip
+          echo "ZIP contents:"
+          unzip -l MASTER-Admin-Panel.zip | tail -n 8
+      - name: Upload ZIP backup
+        uses: actions/upload-artifact@v4
+        with:
+          name: MASTER-Admin-Panel-ZIP
+          path: release/MASTER-Admin-Panel.zip
+          if-no-files-found: error
+          retention-days: 30
