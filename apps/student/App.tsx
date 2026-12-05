@@ -138,7 +138,7 @@ function MasterApp() {
   const c = dark ? palette.dark : palette.light;
 
   const batchTiles: Tile[] = useMemo(() => batches.map(item => ({ id:item.id, title:item.title, subtitle:categories.find(category=>category.id===item.category_id)?.name ?? 'Batch', kind:'batch', tag:item.is_featured?'FEATURED':undefined, categoryId:item.category_id })),[batches,categories]);
-  const platformTiles: Tile[] = useMemo(() => platforms.map(item => ({ id:item.id, title:item.name, subtitle:item.is_free?'Free platform':item.platform_type, kind:'platform', platformId:item.id })),[platforms]);
+  const platformTiles: Tile[] = useMemo(() => platforms.map(item => ({ id:item.id, title:item.name, subtitle:item.is_free?'Free platform':item.platform_type, kind:'platform' })),[platforms]);
   const filteredBatches = useMemo(() => batchTiles.filter(x=>x.title.toLowerCase().includes(search.toLowerCase())),[batchTiles,search]);
   const filteredPlatforms = useMemo(() => platformTiles.filter(x=>x.title.toLowerCase().includes(search.toLowerCase())),[platformTiles,search]);
   const toggleSaved = (id: string) => {
