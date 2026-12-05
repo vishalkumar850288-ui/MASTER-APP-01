@@ -116,13 +116,30 @@ export default function App() {
 
   const TileCard = ({ item }: { item: Tile }) => {
     const isSaved = saved.includes(item.id);
-    return (
-      <TouchableOpacity activeOpacity={0.88} onPress={() => setSelected(item)} style={[styles.tile, { backgroundColor: c.card, borderColor: c.border }]}>
-        <View style={[styles.tileArt, { backgroundColor: item.kind === 'batch' ? (dark ? '#183C70' : '#E8F1FF') : (dark ? '#183F43' : '#E7F7F4') }]}>
-          <Text style={[styles.tileGlyph, { color: item.kind === 'batch' ? c.blue : c.teal }]}>{item.kind === 'batch' ? '▤' : '◈'}</Text>
+    const batch = item.kind === 'batch';
+    const imageUrl = batch
+      ? batches.find(entry => entry.id === item.id)?.banner_url
+      : platforms.find(entry => entry.id === item.id)?.banner_url;
+    const art = (size: 'batch' | 'platform') => (
+      <View style={[size === 'batch' ? styles.batchArt : styles.platformArt, { backgroundColor: size === 'batch' ? (dark ? '#183C70' : '#E8F1FF') : (dark ? '#183F43' : '#E7F7F4') }]}>
+        {imageUrl ? <Image source={{ uri: imageUrl }} style={StyleSheet.absoluteFillObject} resizeMode="cover" /> : <Text style={[styles.tileGlyph, { color: size === 'batch' ? c.blue : c.teal }]}>{size === 'batch' ? '▤' : '◈'}</Text>}
+      </View>
+    );
+    return batch ? (
+      <TouchableOpacity activeOpacity={0.88} onPress={() => setSelected(item)} style={[styles.batchTile, { backgroundColor: c.card, borderColor: c.border }]}>
+        <View style={styles.batchImageWrap}>
+          {art('batch')}
+          {item.tag ? <Text style={[styles.tag, styles.batchTag, { color: '#FFFFFF', backgroundColor: c.blue }]}>{item.tag}</Text> : null}
+          <TouchableOpacity accessibilityLabel={isSaved ? 'Remove saved item' : 'Save item'} onPress={() => toggleSaved(item.id)} style={styles.batchSaveButton}>
+            <Text style={{ color: isSaved ? '#FFFFFF' : '#FFFFFF', fontSize: 20 }}>{isSaved ? '♥' : '♡'}</Text>
+          </TouchableOpacity>
         </View>
+        <Text numberOfLines={2} style={[styles.batchTitle, { color: c.text }]}>{item.title}</Text>
+      </TouchableOpacity>
+    ) : (
+      <TouchableOpacity activeOpacity={0.88} onPress={() => setSelected(item)} style={[styles.tile, { backgroundColor: c.card, borderColor: c.border }]}>
+        {art('platform')}
         <View style={styles.tileCopy}>
-          {item.tag ? <Text style={[styles.tag, { color: c.blue }]}>{item.tag}</Text> : null}
           <Text style={[styles.tileTitle, { color: c.text }]}>{item.title}</Text>
           <Text style={[styles.muted, { color: c.muted }]}>{item.subtitle}</Text>
         </View>
@@ -197,8 +214,8 @@ export default function App() {
           <Section title="Batches">
             {homeLoading ? <Text style={[styles.empty,{color:c.muted}]}>Loading batches…</Text> : null}
             {!homeLoading && filteredBatches.length===0 ? <Text style={[styles.empty,{color:c.muted}]}>{homeError || 'No batches available yet.'}</Text> : null}
-            {categories.map(category => { const items=filteredBatches.filter(item=>item.categoryId===category.id); return items.length ? <View key={category.id} style={{marginBottom:10}}><Text style={{color:c.muted,fontSize:12,fontWeight:'800',marginBottom:9}}>{category.name}</Text>{items.map(item=><TileCard key={item.id} item={item}/>)}</View> : null; })}
-            {filteredBatches.filter(item=>!item.categoryId || !categories.some(category=>category.id===item.categoryId)).map(item=><TileCard key={item.id} item={item}/>)}
+            {categories.map(category => { const items=filteredBatches.filter(item=>item.categoryId===category.id); return items.length ? <View key={category.id} style={{marginBottom:10}}><Text style={{color:c.muted,fontSize:12,fontWeight:'800',marginBottom:9}}>{category.name}</Text>{<View style={styles.batchGrid}>{items.map(item=><TileCard key={item.id} item={item}/>)}</View>}</View> : null; })}
+            {filteredBatches.filter(item=>!item.categoryId || !categories.some(category=>category.id===item.categoryId)).length ? <View style={styles.batchGrid}>{filteredBatches.filter(item=>!item.categoryId || !categories.some(category=>category.id===item.categoryId)).map(item=><TileCard key={item.id} item={item}/>)}</View> : null}
           </Section>
           <Section title="Platforms">
             {homeLoading ? <Text style={[styles.empty,{color:c.muted}]}>Loading platforms…</Text> : null}
@@ -326,7 +343,14 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: 18, fontWeight: '800' },
   actionText: { fontSize: 12, fontWeight: '700' },
   tile: { minHeight: 91, borderRadius: 18, borderWidth: 1, padding: 10, flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
-  tileArt: { width: 68, height: 68, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  platformArt: { width: 68, height: 68, borderRadius: 13, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  batchGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
+  batchTile: { width: '48.2%', borderRadius: 17, borderWidth: 1, padding: 7, marginBottom: 11, overflow: 'hidden' },
+  batchImageWrap: { width: '100%', aspectRatio: 16 / 9, borderRadius: 11, overflow: 'hidden' },
+  batchArt: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
+  batchTag: { position: 'absolute', left: 7, top: 7, overflow: 'hidden', paddingHorizontal: 6, paddingVertical: 3, borderRadius: 5 },
+  batchSaveButton: { position: 'absolute', right: 6, top: 5, width: 30, height: 30, borderRadius: 15, backgroundColor: '#00000070', alignItems: 'center', justifyContent: 'center' },
+  batchTitle: { fontSize: 13, lineHeight: 18, fontWeight: '800', marginTop: 8, marginHorizontal: 2, minHeight: 36 },
   tileGlyph: { fontSize: 31, fontWeight: '800' },
   tileCopy: { flex: 1, paddingHorizontal: 12 },
   tag: { fontSize: 8, letterSpacing: 1, fontWeight: '900', marginBottom: 3 },
