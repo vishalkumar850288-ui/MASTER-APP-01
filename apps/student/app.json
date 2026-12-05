@@ -17,7 +17,6 @@
       "supportsTablet": true
     },
     "plugins": [
-      "expo-sqlite",
       "expo-secure-store",
       "expo-video"
     ]
