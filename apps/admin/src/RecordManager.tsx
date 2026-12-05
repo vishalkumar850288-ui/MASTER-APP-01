@@ -4,7 +4,7 @@ type Row=Record<string,any>;
 type Kind="categories"|"batches"|"platforms"|"notifications";
 const cfg:Record<Kind,{table:string;title:string}>={categories:{table:"categories",title:"Categories"},batches:{table:"batches",title:"Batches"},platforms:{table:"platforms",title:"Platforms"},notifications:{table:"notifications",title:"Notifications"}};
 export default function RecordManager({kind}:{kind:Kind}){
- const [rows,setRows]=useState<Row[]>([]),[form,setForm]=useState<Row>({}),[editing,setEditing]=useState<Row|null>(null),[query,setQuery]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
+ const [rows,setRows]=useState<Row[]>([]),[form,setForm]=useState<Row>({}),[editing,setEditing]=useState<Row|null>(null),[query,setQuery]=useState(""),[busy,setBusy]=useState(false),[uploading,setUploading]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
  async function load(){if(!supabase)return;setBusy(true);setError("");const {data,error}=await supabase.from(cfg[kind].table).select("*").is("deleted_at",null).order("sort_order",{ascending:true}).limit(500);if(error)setError(error.message);else setRows(data||[]);setBusy(false);}
  useEffect(()=>{setForm({is_active:true,sort_order:0});setEditing(null);load();},[kind]);
  const visible=useMemo(()=>rows.filter(r=>JSON.stringify(r).toLowerCase().includes(query.toLowerCase())),[rows,query]);
