@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import ClassVideoPlayer from './ClassVideoPlayer';
+import { WebView } from 'react-native-webview';
 import { ActivityIndicator, Alert, Linking, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import {
   InstallationCredentials,
@@ -43,6 +44,9 @@ export default function ContentBrowser({ batchId, platformId, credentials, color
   const [loading, setLoading] = useState(false);
   const [openingMedia, setOpeningMedia] = useState('');
   const [videoUrl, setVideoUrl] = useState('');
+  const [resourceUrl, setResourceUrl] = useState('');
+  const [resourceTitle, setResourceTitle] = useState('');
+  const [resourceKind, setResourceKind] = useState<'pdf' | 'quiz' | null>(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -105,7 +109,11 @@ export default function ContentBrowser({ batchId, platformId, credentials, color
       const result = await refreshProtectedMedia(credentials, platformId, kind, id);
       if (!result.url) throw new Error('This media is not available yet.');
       if (kind === 'video') setVideoUrl(result.url);
-      else await Linking.openURL(result.url);
+      else {
+        setResourceUrl(result.url);
+        setResourceTitle(title);
+        setResourceKind(kind);
+      }
     } catch (reason) {
       Alert.alert(title || 'Unable to open', reason instanceof Error ? reason.message : 'Please try again.');
     } finally {
@@ -114,6 +122,12 @@ export default function ContentBrowser({ batchId, platformId, credentials, color
   };
 
   const goBack = () => {
+    if (resourceKind) {
+      setResourceUrl('');
+      setResourceTitle('');
+      setResourceKind(null);
+      return;
+    }
     if (selectedClass) {
       setSelectedClass(null);
       setVideoUrl('');
@@ -165,7 +179,26 @@ export default function ContentBrowser({ batchId, platformId, credentials, color
         </View>
       ) : null}
 
-      {selectedClass ? (
+      {resourceKind ? (
+        <View style={{ flex: 1, minHeight: 360, borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card }}>
+          <View style={{ minHeight: 48, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: colors.border }}>
+            <Text numberOfLines={1} style={{ color: colors.text, fontWeight: '800', flex: 1 }}>{resourceKind === 'pdf' ? 'PDF Notes' : 'Quiz'} · {resourceTitle}</Text>
+            <TouchableOpacity onPress={goBack} style={{ padding: 8 }}><Text style={{ color: colors.blue, fontWeight: '800' }}>Close</Text></TouchableOpacity>
+          </View>
+          <WebView
+            source={{ uri: resourceUrl }}
+            originWhitelist={['https://*', 'http://*']}
+            javaScriptEnabled
+            domStorageEnabled
+            allowsFullscreenVideo
+            setSupportMultipleWindows={false}
+            startInLoadingState
+            renderLoading={() => <View style={{ flex: 1, minHeight: 240, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator color={colors.blue} /><Text style={{ color: colors.muted, marginTop: 8 }}>Opening {resourceKind === 'pdf' ? 'PDF' : 'quiz'}…</Text></View>}
+            onError={() => Alert.alert('Unable to open', 'This file or quiz could not be displayed inside MASTER.')}
+            style={{ flex: 1, backgroundColor: colors.card }}
+          />
+        </View>
+      ) : selectedClass ? (
         <ScrollView keyboardShouldPersistTaps="handled">
           {videoUrl ? (
             <ClassVideoPlayer uri={videoUrl} title={selectedClass.title} colors={colors} />
