@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  Alert, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TextInput, Image,
+  Alert, SafeAreaView, ScrollView, RefreshControl, StatusBar, StyleSheet, Text, TextInput, Image,
   TouchableOpacity, View, useColorScheme, Platform, Linking, Modal, Share,
 } from 'react-native';
 import { WebView } from 'react-native-webview';
@@ -22,6 +22,8 @@ export default function App() {
   const [savedLoaded, setSavedLoaded] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [selected, setSelected] = useState<Tile | null>(null);
+  const [catalogPage, setCatalogPage] = useState<'home' | 'batches' | 'platforms'>('home');
+  const [refreshing, setRefreshing] = useState(false);
   const [categories, setCategories] = useState<HomeCategory[]>([]);
   const [batches, setBatches] = useState<HomeBatch[]>([]);
   const [platforms, setPlatforms] = useState<HomePlatform[]>([]);
@@ -80,6 +82,16 @@ export default function App() {
     const timer = setInterval(() => setClockNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
+  const refreshAll = async () => {
+    setRefreshing(true);
+    try {
+      const data = await loadHomeData();
+      setCategories(data.categories); setBatches(data.batches); setPlatforms(data.platforms); setHomeError('');
+      if (installation) setAccessStatus(await getAccessStatus(installation));
+    } catch (error) { Alert.alert('Refresh failed', error instanceof Error ? error.message : 'Please try again.'); }
+    finally { setRefreshing(false); }
+  };
+
   const verifyAccessKey = async () => {
     if (!installation) { Alert.alert('Please wait', 'Secure device setup is still starting.'); return; }
     if (!keyInput.trim()) { Alert.alert('Enter key', 'Please enter your access key.'); return; }
@@ -150,9 +162,9 @@ export default function App() {
     );
   };
 
-  const Section = ({ title, action, children }: { title: string; action?: string; children: React.ReactNode }) => (
+  const Section = ({ title, action, onPress, children }: { title: string; action?: string; onPress?: () => void; children: React.ReactNode }) => (
     <View style={styles.section}>
-      <View style={styles.sectionHead}><Text style={[styles.sectionTitle, { color: c.text }]}>{title}</Text>{action ? <Text style={[styles.actionText, { color: c.blue }]}>{action}</Text> : null}</View>
+      <View style={styles.sectionHead}><Text style={[styles.sectionTitle, { color: c.text }]}>{title}</Text>{action ? <TouchableOpacity onPress={onPress}><Text style={[styles.actionText, { color: c.blue }]}>{action}</Text></TouchableOpacity> : null}</View>
       {children}
     </View>
   );
@@ -196,8 +208,14 @@ export default function App() {
         </View>
       </Modal>
 
-      {tab === 'Home' ? (
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      {tab === 'Home' && catalogPage !== 'home' ? (
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshAll} tintColor={c.blue} colors={[c.blue]} />}>
+          <TouchableOpacity onPress={() => setCatalogPage('home')} style={styles.backRow}><Text style={{color:c.blue,fontSize:16}}>‹  Home</Text></TouchableOpacity>
+          <Text style={[styles.pageTitle,{color:c.text}]}>{catalogPage === 'batches' ? 'All Batches' : 'All Platforms'}</Text>
+          {catalogPage === 'batches' ? (filteredBatches.length ? <View style={styles.batchGrid}>{filteredBatches.map(item=><TileCard key={item.id} item={item}/>)}</View> : <Text style={[styles.empty,{color:c.muted}]}>No batches available yet.</Text>) : (filteredPlatforms.length ? filteredPlatforms.map(item=><TileCard key={item.id} item={item}/>) : <Text style={[styles.empty,{color:c.muted}]}>No platforms available yet.</Text>)}
+        </ScrollView>
+      ) : tab === 'Home' ? (
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshAll} tintColor={c.blue} colors={[c.blue]} />}>
           <View style={[styles.hero, { backgroundColor: dark ? '#102B53' : '#EAF2FF' }]}>
             <View style={{ flex: 1 }}>
               <Text style={[styles.eyebrow, { color: c.blue }]}>LEARN • PRACTICE • ACHIEVE</Text>
@@ -211,21 +229,21 @@ export default function App() {
             <TextInput value={search} onChangeText={setSearch} placeholder="Search batches and platforms" placeholderTextColor={c.muted} style={[styles.searchInput, { color: c.text }]} />
             {search.length > 0 ? <TouchableOpacity onPress={() => setSearch('')}><Text style={{ color: c.muted }}>✕</Text></TouchableOpacity> : null}
           </View>
-          <Section title="Batches">
+          <Section title="Batches" action="View all" onPress={() => setCatalogPage('batches')}>
             {homeLoading ? <Text style={[styles.empty,{color:c.muted}]}>Loading batches…</Text> : null}
             {!homeLoading && filteredBatches.length===0 ? <Text style={[styles.empty,{color:c.muted}]}>{homeError || 'No batches available yet.'}</Text> : null}
-            {categories.map(category => { const items=filteredBatches.filter(item=>item.categoryId===category.id); return items.length ? <View key={category.id} style={{marginBottom:10}}><Text style={{color:c.muted,fontSize:12,fontWeight:'800',marginBottom:9}}>{category.name}</Text>{<View style={styles.batchGrid}>{items.map(item=><TileCard key={item.id} item={item}/>)}</View>}</View> : null; })}
-            {filteredBatches.filter(item=>!item.categoryId || !categories.some(category=>category.id===item.categoryId)).length ? <View style={styles.batchGrid}>{filteredBatches.filter(item=>!item.categoryId || !categories.some(category=>category.id===item.categoryId)).map(item=><TileCard key={item.id} item={item}/>)}</View> : null}
+            {categories.map(category => { const items=filteredBatches.filter(item=>item.categoryId===category.id); return items.length ? <View key={category.id} style={{marginBottom:10}}><Text style={{color:c.muted,fontSize:12,fontWeight:'800',marginBottom:9}}>{category.name}</Text>{<View style={styles.batchGrid}>{items.slice(0,4).map(item=><TileCard key={item.id} item={item}/>)}</View>}</View> : null; })}
+            {filteredBatches.filter(item=>!item.categoryId || !categories.some(category=>category.id===item.categoryId)).length ? <View style={styles.batchGrid}>{filteredBatches.filter(item=>!item.categoryId || !categories.some(category=>category.id===item.categoryId)).slice(0,4).map(item=><TileCard key={item.id} item={item}/>)}</View> : null}
           </Section>
-          <Section title="Platforms">
+          <Section title="Platforms" action="View all" onPress={() => setCatalogPage('platforms')}>
             {homeLoading ? <Text style={[styles.empty,{color:c.muted}]}>Loading platforms…</Text> : null}
-            {filteredPlatforms.map(item=><TileCard key={item.id} item={item}/>)}
+            {filteredPlatforms.slice(0,4).map(item=><TileCard key={item.id} item={item}/>)}
             {!homeLoading && filteredPlatforms.length===0 ? <Text style={[styles.empty,{color:c.muted}]}>No platforms available yet.</Text> : null}
           </Section>
           <Text style={[styles.footerNote, { color: c.muted }]}>MASTER • Learn with clarity</Text>
         </ScrollView>
       ) : tab === 'Notifications' ? (
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshAll} tintColor={c.blue} colors={[c.blue]} />}>
           <Text style={[styles.pageTitle, { color: c.text }]}>Notifications</Text>
           <View style={[styles.formCard, { backgroundColor: c.card, borderColor: c.border, alignItems: 'center', paddingVertical: 30 }]}>
             <Text style={{ fontSize: 32, color: c.muted }}>♧</Text>
@@ -263,39 +281,27 @@ export default function App() {
       )}
 
       {selected ? (
-        <View style={[styles.detailOverlay, { backgroundColor: c.bg }]}>
-          <TouchableOpacity onPress={() => setSelected(null)} style={styles.backRow}><Text style={{ color: c.blue, fontSize: 16 }}>‹  Back</Text></TouchableOpacity>
-          <View style={[styles.detailArt, { backgroundColor: dark ? '#183C70' : '#E8F1FF' }]}><Text style={{ color: c.blue, fontSize: 54 }}>{selected.kind === 'batch' ? '▤' : '◈'}</Text></View>
-          <Text style={[styles.pageTitle, { color: c.text, marginTop: 22 }]}>{selected.title}</Text>
-          <Text style={[styles.muted, { color: c.muted, marginTop: 7 }]}>{selected.subtitle}</Text>
+        <View style={[styles.detailOverlay, { backgroundColor: c.bg, padding: selected.kind === 'platform' ? 0 : 14, paddingTop: selected.kind === 'platform' ? 8 : 12 }]}>
+          <View style={styles.detailTopBar}>
+            <TouchableOpacity onPress={() => setSelected(null)} style={styles.backRow}><Text style={{ color: c.blue, fontSize: 16 }}>‹  Back</Text></TouchableOpacity>
+            {selected.kind === 'platform' ? <Text numberOfLines={1} style={{color:c.text,fontWeight:'800',flex:1,marginLeft:10}}>{selected.title}</Text> : null}
+          </View>
           {selected.kind === 'batch' && selected.platformId ? (
-            <ContentBrowser batchId={selected.id} platformId={selected.platformId} credentials={installation} colors={c} />
+            <View style={{flex:1,minHeight:0}}>
+              <ContentBrowser batchId={selected.id} platformId={selected.platformId} credentials={installation} colors={c} />
+            </View>
           ) : selected.kind === 'platform' ? (() => {
             const platform = platforms.find(item => item.id === selected.id);
             const rawUrl = platform?.web_url?.trim() || '';
             const safeUrl = /^https:\/\//i.test(rawUrl) ? rawUrl : '';
             return safeUrl ? (
-              <View style={[styles.platformWeb, { borderColor: c.border }]}>
-                <WebView
-                  source={{ uri: safeUrl }}
-                  style={styles.platformWebView}
-                  originWhitelist={['https://*']}
-                  javaScriptEnabled
-                  domStorageEnabled
-                  sharedCookiesEnabled
-                  setSupportMultipleWindows={false}
-                  startInLoadingState
+              <View style={{flex:1,overflow:'hidden',backgroundColor:c.bg}}>
+                <WebView source={{ uri: safeUrl }} style={{ flex: 1, backgroundColor: c.bg }} originWhitelist={['https://*']} javaScriptEnabled domStorageEnabled sharedCookiesEnabled setSupportMultipleWindows={false} startInLoadingState
                   renderLoading={() => <View style={[styles.webLoading, { backgroundColor: c.card }]}><Text style={{ color: c.muted }}>Opening platform…</Text></View>}
                   onError={() => Alert.alert('Platform unavailable', 'This website could not be opened. Please try again later.')}
-                  onHttpError={() => Alert.alert('Website error', 'The platform website returned an error.')}
-                />
+                  onHttpError={() => Alert.alert('Website error', 'The platform website returned an error.')} />
               </View>
-            ) : (
-              <View style={[styles.formCard, { backgroundColor: c.card, borderColor: c.border, marginTop: 22 }]}>
-                <Text style={[styles.tileTitle, { color: c.text }]}>Platform link unavailable</Text>
-                <Text style={[styles.muted, { color: c.muted, marginTop: 6 }]}>Admin needs to add a valid HTTPS website link for this platform.</Text>
-              </View>
-            );
+            ) : <View style={[styles.formCard, { backgroundColor: c.card, borderColor: c.border, marginTop: 22 }]}><Text style={[styles.tileTitle, { color: c.text }]}>Platform link unavailable</Text><Text style={[styles.muted, { color: c.muted, marginTop: 6 }]}>Admin needs to add a valid HTTPS website link for this platform.</Text></View>;
           })() : null}
           {!!installationError ? <Text style={[styles.muted, { color: c.muted, marginTop: 12 }]}>{installationError}</Text> : null}
         </View>
@@ -305,7 +311,7 @@ export default function App() {
         <View style={[styles.bottomCapsule, { backgroundColor: c.card, borderColor: c.border }]}>
           {(['Home', 'Saved', 'Validity'] as Tab[]).map((item) => {
             const active = tab === item;
-            return <TouchableOpacity key={item} onPress={() => { setTab(item); setSelected(null); }} style={[styles.navItem, active && { backgroundColor: c.blue }]}>
+            return <TouchableOpacity key={item} onPress={() => { setTab(item); setSelected(null); if (item === 'Home') setCatalogPage('home'); }} style={[styles.navItem, active && { backgroundColor: c.blue }]}>
               <Text style={{ color: active ? '#FFFFFF' : c.muted, fontSize: 15 }}>{item === 'Home' ? '⌂' : item === 'Saved' ? '♡' : '◷'}</Text>
               <Text style={{ color: active ? '#FFFFFF' : c.muted, fontSize: 11, fontWeight: active ? '700' : '500' }}>{item}</Text>
             </TouchableOpacity>;
@@ -374,7 +380,8 @@ const styles = StyleSheet.create({
   bottomWrap: { position: 'absolute', bottom: 0, left: 0, right: 0, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 9 },
   bottomCapsule: { minHeight: 55, borderRadius: 30, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingHorizontal: 5, elevation: 7 },
   navItem: { flex: 1, minWidth: 0, height: 43, borderRadius: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
-  detailOverlay: { ...StyleSheet.absoluteFillObject, zIndex: 30, padding: 20, paddingTop: 56 },
+  detailOverlay: { ...StyleSheet.absoluteFillObject, zIndex: 30, padding: 14, paddingTop: 12 },
+  detailTopBar: { minHeight: 42, flexDirection: 'row', alignItems: 'center' },
   platformWeb: { flex: 1, minHeight: 300, marginTop: 14, borderWidth: 1, borderRadius: 16, overflow: 'hidden' },
   platformWebView: { flex: 1, backgroundColor: 'transparent' },
   webLoading: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
