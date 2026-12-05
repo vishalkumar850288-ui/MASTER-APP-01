@@ -4,6 +4,7 @@ import {
   TouchableOpacity, View, useColorScheme,
 } from 'react-native';
 import { StatusBar as ExpoStatusBar } from 'expo-status-bar';
+import { WebView } from 'react-native-webview';
 import { loadHomeData, getAccessStatus, redeemAccessKey, AccessStatus, HomeBatch, HomeCategory, HomePlatform, InstallationCredentials } from './src/lib/masterApi';
 import { ensureInstallationRegistered } from './src/lib/installation';
 import ContentBrowser from './src/ContentBrowser';
@@ -198,12 +199,33 @@ export default function App() {
           <Text style={[styles.muted, { color: c.muted, marginTop: 7 }]}>{selected.subtitle}</Text>
           {selected.kind === 'batch' && selected.platformId ? (
             <ContentBrowser batchId={selected.id} platformId={selected.platformId} credentials={installation} colors={c} />
-          ) : selected.kind === 'platform' ? (
-            <View style={[styles.formCard, { backgroundColor: c.card, borderColor: c.border, marginTop: 22 }]}>
-              <Text style={[styles.tileTitle, { color: c.text }]}>Platform access</Text>
-              <Text style={[styles.muted, { color: c.muted, marginTop: 6 }]}>Platform will open inside MASTER after the in-app WebView step is added.</Text>
-            </View>
-          ) : null}
+          ) : selected.kind === 'platform' ? (() => {
+            const platform = platforms.find(item => item.id === selected.id);
+            const rawUrl = platform?.web_url?.trim() || '';
+            const safeUrl = /^https:\/\//i.test(rawUrl) ? rawUrl : '';
+            return safeUrl ? (
+              <View style={[styles.platformWeb, { borderColor: c.border }]}>
+                <WebView
+                  source={{ uri: safeUrl }}
+                  style={styles.platformWebView}
+                  originWhitelist={['https://*']}
+                  javaScriptEnabled
+                  domStorageEnabled
+                  sharedCookiesEnabled
+                  setSupportMultipleWindows={false}
+                  startInLoadingState
+                  renderLoading={() => <View style={[styles.webLoading, { backgroundColor: c.card }]}><Text style={{ color: c.muted }}>Opening platform…</Text></View>}
+                  onError={() => Alert.alert('Platform unavailable', 'This website could not be opened. Please try again later.')}
+                  onHttpError={() => Alert.alert('Website error', 'The platform website returned an error.')}
+                />
+              </View>
+            ) : (
+              <View style={[styles.formCard, { backgroundColor: c.card, borderColor: c.border, marginTop: 22 }]}>
+                <Text style={[styles.tileTitle, { color: c.text }]}>Platform link unavailable</Text>
+                <Text style={[styles.muted, { color: c.muted, marginTop: 6 }]}>Admin needs to add a valid HTTPS website link for this platform.</Text>
+              </View>
+            );
+          })() : null}
           {!!installationError ? <Text style={[styles.muted, { color: c.muted, marginTop: 12 }]}>{installationError}</Text> : null}
         </View>
       ) : null}
@@ -275,6 +297,9 @@ const styles = StyleSheet.create({
   bottomCapsule: { height: 55, borderRadius: 30, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingHorizontal: 5, elevation: 7 },
   navItem: { minWidth: 91, height: 43, borderRadius: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
   detailOverlay: { ...StyleSheet.absoluteFillObject, zIndex: 30, padding: 20, paddingTop: 56 },
+  platformWeb: { flex: 1, minHeight: 300, marginTop: 14, borderWidth: 1, borderRadius: 16, overflow: 'hidden' },
+  platformWebView: { flex: 1, backgroundColor: 'transparent' },
+  webLoading: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
   backRow: { height: 40 },
   detailArt: { height: 180, borderRadius: 22, alignItems: 'center', justifyContent: 'center', marginTop: 14 },
 });
