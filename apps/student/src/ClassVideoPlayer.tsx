@@ -27,7 +27,7 @@ const fmt = (n: number) => { const v = Number.isFinite(n) ? Math.max(0,n) : 0; r
 function Mp4Player({ uri, title, colors }: Props) {
   const player = useVideoPlayer({ uri, metadata: { title } }, p => { p.play(); p.timeUpdateEventInterval = 0.5; p.preservesPitch = true; });
   const { isPlaying } = useEvent(player, 'playingChange', { isPlaying: player.playing });
-  const { currentTime } = useEvent(player, 'timeUpdate', { currentTime: player.currentTime });
+  const { currentTime } = useEvent(player, 'timeUpdate', { currentTime: player.currentTime, currentLiveTimestamp: null, currentOffsetFromLive: null, bufferedPosition: 0 });
   const [speedOpen,setSpeedOpen] = useState(false);
   const [qualityOpen,setQualityOpen] = useState(false);
   const [shown,setShown] = useState(0);
