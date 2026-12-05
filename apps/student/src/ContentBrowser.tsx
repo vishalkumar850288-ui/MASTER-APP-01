@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import ClassVideoPlayer from './ClassVideoPlayer';
 import { WebView } from 'react-native-webview';
-import { ActivityIndicator, Alert, RefreshControl, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, BackHandler, RefreshControl, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import {
   InstallationCredentials,
   ContentItem,
@@ -161,6 +161,14 @@ export default function ContentBrowser({ batchId, platformId, credentials, color
     setItems(previous.items);
     setError('');
   };
+
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (resourceKind || selectedClass || history.length > 0) { goBack(); return true; }
+      return false;
+    });
+    return () => subscription.remove();
+  }, [resourceKind, selectedClass, history, goBack]);
 
   const heading = selectedClass ? selectedClass.title : level[0].toUpperCase() + level.slice(1);
   const resourceCard = (item: ContentItem, kind: 'pdf' | 'quiz') => (
