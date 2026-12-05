@@ -91,6 +91,10 @@ function Mp4Player({ uri, title, colors, resumeKey, nextTitle, onNext }: Props) 
   const lastLandscape = useRef(width > height);
   const firstOrientation = useRef(true);
   const lastSavedSecond = useRef(-1);
+  // Keep the latest position outside player access so unmount cleanup never
+  // calls into an Expo VideoPlayer that useVideoPlayer may already have released.
+  const latestCurrentTime = useRef(0);
+  latestCurrentTime.current = currentTime;
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const lastTap = useRef<{ at: number; side: 'left' | 'right' } | null>(null);
   const tapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -203,9 +207,9 @@ function Mp4Player({ uri, title, colors, resumeKey, nextTitle, onNext }: Props) 
       }
       if (tapTimer.current) clearTimeout(tapTimer.current);
       if (indicatorTimer.current) clearTimeout(indicatorTimer.current);
-      AsyncStorage.setItem(positionKey, String(Math.floor(player.currentTime))).catch(() => undefined);
+      AsyncStorage.setItem(positionKey, String(Math.floor(latestCurrentTime.current))).catch(() => undefined);
     };
-  }, [player, positionKey]);
+  }, [positionKey]);
 
   useEffect(() => {
     if (!controlsVisible || !isPlaying || locked) return;
