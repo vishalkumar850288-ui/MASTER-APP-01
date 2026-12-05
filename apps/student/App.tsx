@@ -179,7 +179,7 @@ function MasterApp() {
       </View>
     );
     return batch ? (
-      <TouchableOpacity activeOpacity={0.88} onPress={() => openTile(item)} style={[styles.batchTile, { backgroundColor: c.card, borderColor: c.border }]}>
+      <TouchableOpacity activeOpacity={0.88} onPress={() => openTile(item)} style={[styles.batchTile, { width: windowWidth >= 760 ? '31.8%' : windowWidth < 360 ? '48.4%' : '48.2%', backgroundColor: c.card, borderColor: c.border }]}>
         <View style={styles.batchImageWrap}>
           {art('batch')}
           {item.tag ? <Text style={[styles.tag, styles.batchTag, { color: '#FFFFFF', backgroundColor: c.blue }]}>{item.tag}</Text> : null}
@@ -190,7 +190,7 @@ function MasterApp() {
         <Text numberOfLines={2} style={[styles.batchTitle, { color: c.text }]}>{item.title}</Text>
       </TouchableOpacity>
     ) : (
-      <TouchableOpacity activeOpacity={0.88} onPress={() => setSelected(item)} style={[styles.tile, { backgroundColor: c.card, borderColor: c.border }]}>
+      <TouchableOpacity activeOpacity={0.88} onPress={() => openTile(item)} style={[styles.tile, { backgroundColor: c.card, borderColor: c.border }]}>
         {art('platform')}
         <View style={styles.tileCopy}>
           <Text style={[styles.tileTitle, { color: c.text }]}>{item.title}</Text>
