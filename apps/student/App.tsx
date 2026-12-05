@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  Alert, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TextInput,
+  Alert, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TextInput, Image,
   TouchableOpacity, View, useColorScheme, Platform, Linking,
 } from 'react-native';
 import { WebView } from 'react-native-webview';
@@ -138,7 +138,7 @@ export default function App() {
     <SafeAreaView style={[styles.safe, { backgroundColor: c.bg, paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight ?? 24) : 0 }]}>
       <StatusBar barStyle={dark ? 'light-content' : 'dark-content'} backgroundColor={c.bg} translucent={false} />
       <View style={[styles.header, { borderBottomColor: c.border }]}>
-        <View style={[styles.logo, { backgroundColor: c.blue }]}><Text style={styles.logoText}>M</Text></View>
+        <Image source={require('./assets/master-logo.jpg')} style={styles.logoImage} resizeMode="contain" />
         <Text style={[styles.brand, { color: c.text }]}>MASTER</Text>
         <View style={{ flex: 1 }} />
         <TouchableOpacity onPress={() => setSearch(v => v ? '' : ' ')} style={styles.headerIcon}><Text style={[styles.headerIconText, { color: c.text }]}>⌕</Text></TouchableOpacity>
@@ -274,8 +274,7 @@ const palette = {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   header: { minHeight: 58, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth },
-  logo: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
-  logoText: { color: '#FFFFFF', fontWeight: '900', fontSize: 23, fontStyle: 'italic' },
+  logoImage: { width: 38, height: 38, borderRadius: 9 },
   brand: { fontSize: 16, fontWeight: '900', letterSpacing: 1.4, marginLeft: 10 },
   headerIcon: { width: 34, height: 40, alignItems: 'center', justifyContent: 'center' },
   headerIconText: { fontSize: 23 },
