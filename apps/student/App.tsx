@@ -301,7 +301,7 @@ export default function App() {
           </View> : null}
           {selected.kind === 'batch' && selected.platformId ? (
             <View style={{flex:1,minHeight:0}}>
-              <ContentBrowser batchId={selected.id} platformId={selected.platformId} credentials={installation} colors={c} />
+              <ContentBrowser batchId={selected.id} platformId={selected.platformId} credentials={installation} colors={c} onExit={() => setSelected(null)} />
             </View>
           ) : selected.kind === 'platform' ? (() => {
             const platform = platforms.find(item => item.id === selected.id);
