@@ -1,0 +1,10 @@
+import { readFile, writeFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { dirname, resolve } from "node:path";
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const encoded = (await readFile(resolve(root, "public/master-logo.jpg.b64"), "utf8")).trim();
+if (!encoded.startsWith("/9j/")) throw new Error("MASTER logo source is not a valid JPEG base64 file.");
+const bytes = Buffer.from(encoded, "base64");
+if (bytes.length < 1000 || bytes[0] !== 0xff || bytes[1] !== 0xd8) throw new Error("MASTER logo JPEG validation failed.");
+await writeFile(resolve(root, "public/master-logo.jpg"), bytes);
+console.log(`Prepared exact MASTER logo (${bytes.length} bytes).`);
