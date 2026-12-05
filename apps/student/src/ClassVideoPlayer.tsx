@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Modal, Pressable, ScrollView, StatusBar, Text, TouchableOpacity,
+  ActivityIndicator, BackHandler, Modal, Pressable, ScrollView, StatusBar, Text, TouchableOpacity,
   View, useWindowDimensions,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -44,6 +44,16 @@ const fmt = (value: number) => {
   return `${Math.floor(safe / 60)}:${String(Math.floor(safe % 60)).padStart(2, '0')}`;
 };
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+
+async function persistCompleted(key: string, storageKey: string) {
+  try {
+    const raw = await AsyncStorage.getItem(storageKey);
+    const previous = JSON.parse(raw || '[]') as unknown;
+    const list = Array.isArray(previous) ? previous.filter((item): item is string => typeof item === 'string') : [];
+    if (!list.includes(key)) list.push(key);
+    await AsyncStorage.setItem(storageKey, JSON.stringify(list));
+  } catch { /* Completion state is best-effort if device storage is unavailable. */ }
+}
 
 function Mp4Player({ uri, title, colors, resumeKey, nextTitle, onNext }: Props) {
   const player = useVideoPlayer({ uri, metadata: { title } }, instance => {
@@ -147,7 +157,7 @@ function Mp4Player({ uri, title, colors, resumeKey, nextTitle, onNext }: Props) 
   useEffect(() => {
     const subscription = player.addListener('playToEnd', () => {
       setCompleted(true);
-      AsyncStorage.setItem(completedKey, JSON.stringify([resumeKey || uri])).catch(() => undefined);
+      persistCompleted(resumeKey || uri, completedKey);
       AsyncStorage.removeItem(positionKey).catch(() => undefined);
       if (onNext) setNextCountdown(5);
     });
@@ -212,7 +222,7 @@ function Mp4Player({ uri, title, colors, resumeKey, nextTitle, onNext }: Props) 
 
   useEffect(() => {
     if (!full) return;
-    const back = require('react-native').BackHandler.addEventListener('hardwareBackPress', () => {
+    const back = BackHandler.addEventListener('hardwareBackPress', () => {
       exitFull();
       return true;
     });
