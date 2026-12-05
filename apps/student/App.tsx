@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   Alert, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TextInput,
   TouchableOpacity, View, useColorScheme,
@@ -19,6 +20,7 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('Home');
   const [search, setSearch] = useState('');
   const [saved, setSaved] = useState<string[]>([]);
+  const [savedLoaded, setSavedLoaded] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [selected, setSelected] = useState<Tile | null>(null);
   const [categories, setCategories] = useState<HomeCategory[]>([]);
@@ -33,6 +35,25 @@ export default function App() {
   const [keyInput, setKeyInput] = useState('');
   const [keyBusy, setKeyBusy] = useState(false);
   const [clockNow, setClockNow] = useState(Date.now());
+  useEffect(() => {
+    let active = true;
+    AsyncStorage.getItem('master.saved-items.v1').then(raw => {
+      if (!active || !raw) return;
+      const parsed: unknown = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        setSaved([...new Set(parsed.filter((id): id is string => typeof id === 'string' && id.length > 0))]);
+      }
+    }).catch(() => {
+      if (active) Alert.alert('Saved items', 'Saved items could not be restored on this device.');
+    }).finally(() => { if (active) setSavedLoaded(true); });
+    return () => { active = false; };
+  }, []);
+  useEffect(() => {
+    if (!savedLoaded) return;
+    AsyncStorage.setItem('master.saved-items.v1', JSON.stringify(saved)).catch(() => {
+      Alert.alert('Saved items', 'Could not save your latest changes. Please check device storage.');
+    });
+  }, [saved, savedLoaded]);
   useEffect(() => {
     let active = true;
     ensureInstallationRegistered().then(value => { if (active) { setInstallation(value); setInstallationError(''); } }).catch(error => { if (active) setInstallationError(error instanceof Error ? error.message : 'Secure device setup failed.'); });
@@ -83,7 +104,10 @@ export default function App() {
   const platformTiles: Tile[] = useMemo(() => platforms.map(item => ({ id:item.id, title:item.name, subtitle:item.is_free?'Free platform':item.platform_type, kind:'platform', platformId:item.id })),[platforms]);
   const filteredBatches = useMemo(() => batchTiles.filter(x=>x.title.toLowerCase().includes(search.toLowerCase())),[batchTiles,search]);
   const filteredPlatforms = useMemo(() => platformTiles.filter(x=>x.title.toLowerCase().includes(search.toLowerCase())),[platformTiles,search]);
-  const toggleSaved = (id: string) => setSaved(old => old.includes(id) ? old.filter(x => x !== id) : [...old, id]);
+  const toggleSaved = (id: string) => {
+    if (!savedLoaded) return;
+    setSaved(old => old.includes(id) ? old.filter(x => x !== id) : [...old, id]);
+  };
 
   const TileCard = ({ item }: { item: Tile }) => {
     const isSaved = saved.includes(item.id);
