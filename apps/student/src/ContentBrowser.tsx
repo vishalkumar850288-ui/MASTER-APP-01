@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import ClassVideoPlayer from './ClassVideoPlayer';
 import { WebView } from 'react-native-webview';
-import { ActivityIndicator, Alert, Linking, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import {
   InstallationCredentials,
   ContentItem,
