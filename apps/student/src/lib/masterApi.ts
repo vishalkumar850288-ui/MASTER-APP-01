@@ -179,3 +179,16 @@ export async function getAdminPanelUrl(): Promise<string | null> {
   const url = data?.value && typeof data.value === 'object' ? (data.value as { url?: unknown }).url : null;
   return typeof url === 'string' && /^https:\/\//i.test(url.trim()) ? url.trim() : null;
 }
+
+
+export async function getGenerateKeyUrl(): Promise<string | null> {
+  requireConfig();
+  const { data, error } = await supabase!
+    .from('app_settings')
+    .select('value')
+    .eq('key', 'generate_key_url')
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  const url = data?.value && typeof data.value === 'object' ? (data.value as { url?: unknown }).url : null;
+  return typeof url === 'string' && /^https:\/\//i.test(url.trim()) ? url.trim() : null;
+}
