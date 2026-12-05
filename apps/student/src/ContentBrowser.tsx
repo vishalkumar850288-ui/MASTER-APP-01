@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import ClassVideoPlayer from './ClassVideoPlayer';
 import { WebView } from 'react-native-webview';
 import { ActivityIndicator, Alert, BackHandler, RefreshControl, ScrollView, Text, TouchableOpacity, View } from 'react-native';
@@ -41,6 +41,7 @@ export default function ContentBrowser({ batchId, platformId, credentials, color
   const [items, setItems] = useState<ContentItem[]>([]);
   const [history, setHistory] = useState<Frame[]>([]);
   const [selectedClass, setSelectedClass] = useState<ContentItem | null>(null);
+  const [nextClass, setNextClass] = useState<ContentItem | null>(null);
   const [resources, setResources] = useState<ClassResources>({ pdfs: [], quizzes: [] });
   const [loading, setLoading] = useState(false);
   const [openingMedia, setOpeningMedia] = useState('');
@@ -90,7 +91,9 @@ export default function ContentBrowser({ batchId, platformId, credentials, color
       setError('');
       try {
         const result = await loadProtectedContent(credentials, platformId, 'class_resources', { class_id: item.id });
+        const classIndex = items.findIndex(entry => entry.id === item.id);
         setSelectedClass(item);
+        setNextClass(classIndex >= 0 ? items[classIndex + 1] ?? null : null);
         setResources({ pdfs: result.pdfs ?? [], quizzes: result.quizzes ?? [] });
       } catch (reason) {
         setError(reason instanceof Error ? reason.message : 'Could not load class resources.');
@@ -140,7 +143,28 @@ export default function ContentBrowser({ batchId, platformId, credentials, color
     }
   };
 
-  const goBack = () => {
+  const playNextVideo = async () => {
+    if (!nextClass || !credentials) return;
+    const target = nextClass;
+    setOpeningMedia(target.id);
+    setError('');
+    try {
+      const [media, result] = await Promise.all([
+        refreshProtectedMedia(credentials, platformId, 'video', target.id),
+        loadProtectedContent(credentials, platformId, 'class_resources', { class_id: target.id }),
+      ]);
+      if (!media.url) throw new Error('Next video is not available yet.');
+      const classIndex = items.findIndex(entry => entry.id === target.id);
+      setSelectedClass(target);
+      setNextClass(classIndex >= 0 ? items[classIndex + 1] ?? null : null);
+      setResources({ pdfs: result.pdfs ?? [], quizzes: result.quizzes ?? [] });
+      setVideoUrl(media.url);
+    } catch (reason) {
+      Alert.alert('Next video unavailable', reason instanceof Error ? reason.message : 'Please try again.');
+    } finally { setOpeningMedia(''); }
+  };
+
+  const goBack = useCallback(() => {
     if (resourceKind) {
       setResourceUrl('');
       setResourceTitle('');
@@ -149,6 +173,7 @@ export default function ContentBrowser({ batchId, platformId, credentials, color
     }
     if (selectedClass) {
       setSelectedClass(null);
+      setNextClass(null);
       setVideoUrl('');
       setResources({ pdfs: [], quizzes: [] });
       setError('');
@@ -161,7 +186,7 @@ export default function ContentBrowser({ batchId, platformId, credentials, color
     setParentId(previous.parentId);
     setItems(previous.items);
     setError('');
-  };
+  }, [resourceKind, selectedClass, history, onExit]);
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -190,7 +215,7 @@ export default function ContentBrowser({ batchId, platformId, credentials, color
   );
 
   return (
-    <View style={{ flex: 1, marginTop: 20 }}>
+    <View style={{ flex: 1, minHeight: 0 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
         {history.length > 0 || selectedClass ? (
           <TouchableOpacity onPress={goBack} style={{ paddingRight: 14, paddingVertical: 8 }}>
@@ -227,9 +252,9 @@ export default function ContentBrowser({ batchId, platformId, credentials, color
           />
         </View>
       ) : selectedClass ? (
-        <ScrollView keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrent} tintColor={colors.blue} colors={[colors.blue]} />}>
+        <ScrollView contentContainerStyle={{ paddingBottom: 28 }} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrent} tintColor={colors.blue} colors={[colors.blue]} />}>
           {videoUrl ? (
-            <ClassVideoPlayer uri={videoUrl} title={selectedClass.title} colors={colors} />
+            <ClassVideoPlayer uri={videoUrl} title={selectedClass.title} colors={colors} resumeKey={selectedClass.id} nextTitle={nextClass?.title} onNext={nextClass ? playNextVideo : undefined} />
           ) : (
             <TouchableOpacity
               activeOpacity={0.85}
