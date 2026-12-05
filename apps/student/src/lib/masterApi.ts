@@ -177,5 +177,5 @@ export async function getAdminPanelUrl(): Promise<string | null> {
     .maybeSingle();
   if (error) throw new Error(error.message);
   const url = data?.value && typeof data.value === 'object' ? (data.value as { url?: unknown }).url : null;
-  return typeof url === 'string' && /^https:\\/\\//i.test(url.trim()) ? url.trim() : null;
+  return typeof url === 'string' && /^https:\/\//i.test(url.trim()) ? url.trim() : null;
 }
