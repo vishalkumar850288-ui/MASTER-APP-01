@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import ClassVideoPlayer from './ClassVideoPlayer';
 import { WebView } from 'react-native-webview';
-import { ActivityIndicator, Alert, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, RefreshControl, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import {
   InstallationCredentials,
   ContentItem,
@@ -48,6 +48,24 @@ export default function ContentBrowser({ batchId, platformId, credentials, color
   const [resourceTitle, setResourceTitle] = useState('');
   const [resourceKind, setResourceKind] = useState<'pdf' | 'quiz' | null>(null);
   const [error, setError] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
+
+  const refreshCurrent = async () => {
+    if (!credentials) return;
+    setRefreshing(true);
+    try {
+      if (selectedClass) {
+        const result = await loadProtectedContent(credentials, platformId, 'class_resources', { class_id: selectedClass.id });
+        setResources({ pdfs: result.pdfs ?? [], quizzes: result.quizzes ?? [] });
+      } else {
+        const parent = { [parentKey[level]]: parentId } as { batch_id?: string; subject_id?: string; chapter_id?: string; topic_id?: string };
+        const result = await loadProtectedContent(credentials, platformId, level, parent);
+        setItems(result.items ?? []);
+      }
+      setError('');
+    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not refresh content.'); }
+    finally { setRefreshing(false); }
+  };
 
   useEffect(() => {
     if (!credentials) {
@@ -199,7 +217,7 @@ export default function ContentBrowser({ batchId, platformId, credentials, color
           />
         </View>
       ) : selectedClass ? (
-        <ScrollView keyboardShouldPersistTaps="handled">
+        <ScrollView keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrent} tintColor={colors.blue} colors={[colors.blue]} />}>
           {videoUrl ? (
             <ClassVideoPlayer uri={videoUrl} title={selectedClass.title} colors={colors} />
           ) : (
