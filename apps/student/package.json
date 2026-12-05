@@ -21,7 +21,9 @@
     "expo-secure-store": "~55.0.18",
     "expo-video": "~55.0.21",
     "react-native-webview": "13.16.0",
-    "expo-screen-orientation": "~55.0.20"
+    "expo-screen-orientation": "~55.0.20",
+    "expo-brightness": "~55.0.17",
+    "react-native-safe-area-context": "~5.6.2"
   },
   "devDependencies": {
     "@types/react": "~19.2.0",

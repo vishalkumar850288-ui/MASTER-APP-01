@@ -114,6 +114,15 @@ export function registerInstallation(credentials: InstallationCredentials) {
   });
 }
 
+export function checkPlatformAccess(credentials: InstallationCredentials, platformId: string) {
+  return edge<AccessStatus>('master-access', {
+    action: 'platform_access',
+    install_id: credentials.installId,
+    install_token: credentials.installToken,
+    platform_id: platformId,
+  });
+}
+
 export function getAccessStatus(credentials: InstallationCredentials) {
   return edge<AccessStatus>('master-access', {
     action: 'status',

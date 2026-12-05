@@ -1,11 +1,12 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  Alert, BackHandler, SafeAreaView, ScrollView, RefreshControl, StatusBar, StyleSheet, Text, TextInput, Image,
+  Alert, BackHandler, ScrollView, RefreshControl, StatusBar, StyleSheet, Text, TextInput, Image, useWindowDimensions,
   TouchableOpacity, View, useColorScheme, Platform, Linking, Modal, Share,
 } from 'react-native';
 import { WebView } from 'react-native-webview';
-import { loadHomeData, getAccessStatus, redeemAccessKey, getAdminPanelUrl, getGenerateKeyUrl, AccessStatus, HomeBatch, HomeCategory, HomePlatform, InstallationCredentials } from './src/lib/masterApi';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { loadHomeData, getAccessStatus, checkPlatformAccess, redeemAccessKey, getAdminPanelUrl, getGenerateKeyUrl, AccessStatus, HomeBatch, HomeCategory, HomePlatform, InstallationCredentials } from './src/lib/masterApi';
 import { ensureInstallationRegistered } from './src/lib/installation';
 import ContentBrowser from './src/ContentBrowser';
 
@@ -13,9 +14,14 @@ type Tab = 'Home' | 'Saved' | 'Validity' | 'Notifications';
 type Theme = 'light' | 'dark';
 type Tile = { id: string; title: string; subtitle: string; kind: 'batch' | 'platform'; tag?: string; platformId?: string; categoryId?: string | null };
 
-export default function App() {
+function MasterApp() {
   const systemTheme = useColorScheme();
-  const [theme, setTheme] = useState<Theme>(systemTheme === 'dark' ? 'dark' : 'light');
+  const [themeOverride, setThemeOverride] = useState<Theme | null>(null);
+  const theme = themeOverride ?? (systemTheme === 'dark' ? 'dark' : 'light');
+  const { width: windowWidth } = useWindowDimensions();
+  const platformWebViewRef = useRef<WebView>(null);
+  const [platformCanGoBack, setPlatformCanGoBack] = useState(false);
+  const [openingPlatform, setOpeningPlatform] = useState(false);
   const [tab, setTab] = useState<Tab>('Home');
   const [search, setSearch] = useState('');
   const [saved, setSaved] = useState<string[]>([]);
@@ -39,17 +45,17 @@ export default function App() {
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       if (menuOpen) { setMenuOpen(false); return true; }
-      if (selected) {
-        if (selected.kind === 'batch') return false;
-        setSelected(null);
-        return true;
+      if (selected?.kind === 'platform') {
+        if (platformCanGoBack && platformWebViewRef.current) { platformWebViewRef.current.goBack(); return true; }
+        setSelected(null); setPlatformCanGoBack(false); return true;
       }
+      if (selected?.kind === 'batch') return false;
       if (catalogPage !== 'home') { setCatalogPage('home'); return true; }
       if (tab !== 'Home') { setTab('Home'); return true; }
       return false;
     });
     return () => subscription.remove();
-  }, [menuOpen, selected, catalogPage, tab]);
+  }, [menuOpen, selected, platformCanGoBack, catalogPage, tab]);
   useEffect(() => {
     let active = true;
     AsyncStorage.getItem('master.saved-items.v1').then(raw => {
@@ -140,6 +146,27 @@ export default function App() {
     setSaved(old => old.includes(id) ? old.filter(x => x !== id) : [...old, id]);
   };
 
+  const openTile = async (item: Tile) => {
+    if (item.kind !== 'platform') { setSelected(item); return; }
+    if (!installation) { Alert.alert('Please wait', 'Secure device setup is still starting.'); return; }
+    if (openingPlatform) return;
+    setOpeningPlatform(true);
+    try {
+      const result = await checkPlatformAccess(installation, item.id);
+      setAccessStatus(result);
+      if (result.has_access) {
+        setPlatformCanGoBack(false);
+        setSelected(item);
+      } else {
+        setTab('Validity');
+        Alert.alert('Key verification required', 'A valid access key is required before opening this platform. Please verify your key on the Validity page.');
+      }
+    } catch (error) {
+      setTab('Validity');
+      Alert.alert('Platform verification required', error instanceof Error ? error.message : 'Please verify a valid access key before opening this platform.');
+    } finally { setOpeningPlatform(false); }
+  };
+
   const TileCard = ({ item }: { item: Tile }) => {
     const isSaved = saved.includes(item.id);
     const batch = item.kind === 'batch';
@@ -152,7 +179,7 @@ export default function App() {
       </View>
     );
     return batch ? (
-      <TouchableOpacity activeOpacity={0.88} onPress={() => setSelected(item)} style={[styles.batchTile, { backgroundColor: c.card, borderColor: c.border }]}>
+      <TouchableOpacity activeOpacity={0.88} onPress={() => openTile(item)} style={[styles.batchTile, { width: windowWidth >= 760 ? '31.8%' : windowWidth < 360 ? '48.4%' : '48.2%', backgroundColor: c.card, borderColor: c.border }]}>
         <View style={styles.batchImageWrap}>
           {art('batch')}
           {item.tag ? <Text style={[styles.tag, styles.batchTag, { color: '#FFFFFF', backgroundColor: c.blue }]}>{item.tag}</Text> : null}
@@ -163,7 +190,7 @@ export default function App() {
         <Text numberOfLines={2} style={[styles.batchTitle, { color: c.text }]}>{item.title}</Text>
       </TouchableOpacity>
     ) : (
-      <TouchableOpacity activeOpacity={0.88} onPress={() => setSelected(item)} style={[styles.tile, { backgroundColor: c.card, borderColor: c.border }]}>
+      <TouchableOpacity activeOpacity={0.88} onPress={() => openTile(item)} style={[styles.tile, { backgroundColor: c.card, borderColor: c.border }]}>
         {art('platform')}
         <View style={styles.tileCopy}>
           <Text style={[styles.tileTitle, { color: c.text }]}>{item.title}</Text>
@@ -184,7 +211,7 @@ export default function App() {
   );
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: c.bg }]}>
+    <SafeAreaView edges={selected?.kind === 'platform' ? [] : ['top', 'bottom', 'left', 'right']} style={[styles.safe, { backgroundColor: c.bg }]}>
       <StatusBar hidden={selected?.kind === 'platform'} barStyle={dark ? 'light-content' : 'dark-content'} backgroundColor={c.bg} translucent={false} />
       {selected?.kind !== 'platform' ? <View style={[styles.header, { borderBottomColor: c.border }]}>
         <Image source={require('./assets/master-logo.jpg')} style={styles.logoImage} resizeMode="contain" />
@@ -202,7 +229,7 @@ export default function App() {
           {['Change Theme', 'Saved Items', 'Notifications', 'Admin Panel', 'Share App', 'Support', 'About MASTER'].map(label => (
             <TouchableOpacity key={label} onPress={async () => {
               setMenuOpen(false);
-              if (label === 'Change Theme') setTheme(dark ? 'light' : 'dark');
+              if (label === 'Change Theme') setThemeOverride(dark ? 'light' : 'dark');
               if (label === 'Saved Items') setTab('Saved');
               if (label === 'Admin Panel') { try { const url = await getAdminPanelUrl(); if (!url) { Alert.alert('Admin Panel not ready', 'Admin website link is not configured yet.'); return; } await Linking.openURL(url); } catch (error) { Alert.alert('Could not open Admin Panel', error instanceof Error ? error.message : 'Please try again.'); } }
               if (label === 'Support') Alert.alert('MASTER Support', 'Choose a support channel', [
@@ -223,13 +250,13 @@ export default function App() {
       </Modal>
 
       {tab === 'Home' && catalogPage !== 'home' ? (
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshAll} tintColor={c.blue} colors={[c.blue]} />}>
+        <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: windowWidth < 360 ? 12 : 18 }]} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshAll} tintColor={c.blue} colors={[c.blue]} />}>
           <TouchableOpacity onPress={() => setCatalogPage('home')} style={styles.backRow}><Text style={{color:c.blue,fontSize:16}}>‹  Home</Text></TouchableOpacity>
           <Text style={[styles.pageTitle,{color:c.text}]}>{catalogPage === 'batches' ? 'All Batches' : 'All Platforms'}</Text>
           {catalogPage === 'batches' ? (filteredBatches.length ? <View style={styles.batchGrid}>{filteredBatches.map(item=><TileCard key={item.id} item={item}/>)}</View> : <Text style={[styles.empty,{color:c.muted}]}>No batches available yet.</Text>) : (filteredPlatforms.length ? filteredPlatforms.map(item=><TileCard key={item.id} item={item}/>) : <Text style={[styles.empty,{color:c.muted}]}>No platforms available yet.</Text>)}
         </ScrollView>
       ) : tab === 'Home' ? (
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshAll} tintColor={c.blue} colors={[c.blue]} />}>
+        <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: windowWidth < 360 ? 12 : 18 }]} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshAll} tintColor={c.blue} colors={[c.blue]} />}>
           <View style={[styles.hero, { backgroundColor: dark ? '#102B53' : '#EAF2FF' }]}>
             <View style={{ flex: 1 }}>
               <Text style={[styles.eyebrow, { color: c.blue }]}>LEARN • PRACTICE • ACHIEVE</Text>
@@ -257,7 +284,7 @@ export default function App() {
           <Text style={[styles.footerNote, { color: c.muted }]}>MASTER • Learn with clarity</Text>
         </ScrollView>
       ) : tab === 'Notifications' ? (
-        <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshAll} tintColor={c.blue} colors={[c.blue]} />}>
+        <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: windowWidth < 360 ? 12 : 18 }]} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshAll} tintColor={c.blue} colors={[c.blue]} />}>
           <Text style={[styles.pageTitle, { color: c.text }]}>Notifications</Text>
           <View style={[styles.formCard, { backgroundColor: c.card, borderColor: c.border, alignItems: 'center', paddingVertical: 30 }]}>
             <Text style={{ fontSize: 32, color: c.muted }}>♧</Text>
@@ -266,14 +293,14 @@ export default function App() {
           </View>
         </ScrollView>
       ) : tab === 'Saved' ? (
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: windowWidth < 360 ? 12 : 18 }]}>
           <Text style={[styles.pageTitle, { color: c.text }]}>Saved Items</Text>
           <Text style={[styles.muted, { color: c.muted, marginBottom: 16 }]}>Your saved batches and platforms stay here.</Text>
           {[...batchTiles, ...platformTiles].filter(x => saved.includes(x.id)).map(item => <TileCard key={item.id} item={item} />)}
           {saved.length === 0 ? <View style={styles.emptyState}><Text style={{ fontSize: 34, color: c.muted }}>♡</Text><Text style={[styles.emptyTitle, { color: c.text }]}>Nothing saved yet</Text><Text style={[styles.muted, { color: c.muted }]}>Save a batch or platform to find it here.</Text></View> : null}
         </ScrollView>
       ) : (
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: windowWidth < 360 ? 12 : 18 }]}>
           <Text style={[styles.pageTitle, { color: c.text }]}>Validity</Text>
           <View style={[styles.validityCard, { backgroundColor: c.card, borderColor: c.border }]}>
             <View style={[styles.validityCircle, { borderColor: c.blue }]}><Text style={[styles.validityValue, { color: c.text, fontSize: remainingText === 'LIFETIME' ? 18 : 25 }]}>{remainingText}</Text><Text style={[styles.muted, { color: c.muted, fontSize: 11 }]}>REMAINING</Text></View>
@@ -311,6 +338,9 @@ export default function App() {
               <View style={{flex:1,overflow:'hidden',backgroundColor:c.bg}}>
                 <WebView source={{ uri: safeUrl }} style={{ flex: 1, backgroundColor: c.bg }} originWhitelist={['https://*']} javaScriptEnabled domStorageEnabled sharedCookiesEnabled setSupportMultipleWindows={false} startInLoadingState
                   renderLoading={() => <View style={[styles.webLoading, { backgroundColor: c.card }]}><Text style={{ color: c.muted }}>Opening platform…</Text></View>}
+                  ref={platformWebViewRef}
+                  onNavigationStateChange={state => setPlatformCanGoBack(state.canGoBack)}
+                  onLoadStart={() => setPlatformCanGoBack(false)}
                   onError={() => Alert.alert('Platform unavailable', 'This website could not be opened. Please try again later.')}
                   onHttpError={() => Alert.alert('Website error', 'The platform website returned an error.')} />
               </View>
@@ -390,7 +420,7 @@ const styles = StyleSheet.create({
   primaryButtonText: { color: '#FFFFFF', fontWeight: '800', fontSize: 13 },
   generateButton: { alignItems: 'center', padding: 13 },
   secondaryButton: { height: 44, borderRadius: 13, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginTop: 14 },
-  bottomWrap: { position: 'absolute', bottom: 0, left: 0, right: 0, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 9 },
+  bottomWrap: { position: 'absolute', bottom: 0, left: 0, right: 0, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 6 },
   bottomCapsule: { minHeight: 55, borderRadius: 30, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingHorizontal: 5, elevation: 7 },
   navItem: { flex: 1, minWidth: 0, height: 43, borderRadius: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
   detailOverlay: { ...StyleSheet.absoluteFillObject, zIndex: 30, padding: 14, paddingTop: 12 },
@@ -401,3 +431,8 @@ const styles = StyleSheet.create({
   backRow: { height: 40 },
   detailArt: { height: 180, borderRadius: 22, alignItems: 'center', justifyContent: 'center', marginTop: 14 },
 });
+
+
+export default function App() {
+  return <SafeAreaProvider><MasterApp /></SafeAreaProvider>;
+}
