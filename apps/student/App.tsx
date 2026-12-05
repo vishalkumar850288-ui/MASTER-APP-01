@@ -256,7 +256,7 @@ function MasterApp() {
           {catalogPage === 'batches' ? (filteredBatches.length ? <View style={styles.batchGrid}>{filteredBatches.map(item=><TileCard key={item.id} item={item}/>)}</View> : <Text style={[styles.empty,{color:c.muted}]}>No batches available yet.</Text>) : (filteredPlatforms.length ? filteredPlatforms.map(item=><TileCard key={item.id} item={item}/>) : <Text style={[styles.empty,{color:c.muted}]}>No platforms available yet.</Text>)}
         </ScrollView>
       ) : tab === 'Home' ? (
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshAll} tintColor={c.blue} colors={[c.blue]} />}>
+        <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: windowWidth < 360 ? 12 : 18 }]} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshAll} tintColor={c.blue} colors={[c.blue]} />}>
           <View style={[styles.hero, { backgroundColor: dark ? '#102B53' : '#EAF2FF' }]}>
             <View style={{ flex: 1 }}>
               <Text style={[styles.eyebrow, { color: c.blue }]}>LEARN • PRACTICE • ACHIEVE</Text>
@@ -284,7 +284,7 @@ function MasterApp() {
           <Text style={[styles.footerNote, { color: c.muted }]}>MASTER • Learn with clarity</Text>
         </ScrollView>
       ) : tab === 'Notifications' ? (
-        <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshAll} tintColor={c.blue} colors={[c.blue]} />}>
+        <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: windowWidth < 360 ? 12 : 18 }]} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshAll} tintColor={c.blue} colors={[c.blue]} />}>
           <Text style={[styles.pageTitle, { color: c.text }]}>Notifications</Text>
           <View style={[styles.formCard, { backgroundColor: c.card, borderColor: c.border, alignItems: 'center', paddingVertical: 30 }]}>
             <Text style={{ fontSize: 32, color: c.muted }}>♧</Text>
@@ -293,14 +293,14 @@ function MasterApp() {
           </View>
         </ScrollView>
       ) : tab === 'Saved' ? (
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: windowWidth < 360 ? 12 : 18 }]}>
           <Text style={[styles.pageTitle, { color: c.text }]}>Saved Items</Text>
           <Text style={[styles.muted, { color: c.muted, marginBottom: 16 }]}>Your saved batches and platforms stay here.</Text>
           {[...batchTiles, ...platformTiles].filter(x => saved.includes(x.id)).map(item => <TileCard key={item.id} item={item} />)}
           {saved.length === 0 ? <View style={styles.emptyState}><Text style={{ fontSize: 34, color: c.muted }}>♡</Text><Text style={[styles.emptyTitle, { color: c.text }]}>Nothing saved yet</Text><Text style={[styles.muted, { color: c.muted }]}>Save a batch or platform to find it here.</Text></View> : null}
         </ScrollView>
       ) : (
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: windowWidth < 360 ? 12 : 18 }]}>
           <Text style={[styles.pageTitle, { color: c.text }]}>Validity</Text>
           <View style={[styles.validityCard, { backgroundColor: c.card, borderColor: c.border }]}>
             <View style={[styles.validityCircle, { borderColor: c.blue }]}><Text style={[styles.validityValue, { color: c.text, fontSize: remainingText === 'LIFETIME' ? 18 : 25 }]}>{remainingText}</Text><Text style={[styles.muted, { color: c.muted, fontSize: 11 }]}>REMAINING</Text></View>
