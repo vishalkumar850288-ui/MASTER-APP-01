@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  Alert, SafeAreaView, ScrollView, RefreshControl, StatusBar, StyleSheet, Text, TextInput, Image,
+  Alert, BackHandler, SafeAreaView, ScrollView, RefreshControl, StatusBar, StyleSheet, Text, TextInput, Image,
   TouchableOpacity, View, useColorScheme, Platform, Linking, Modal, Share,
 } from 'react-native';
 import { WebView } from 'react-native-webview';
@@ -36,6 +36,20 @@ export default function App() {
   const [keyInput, setKeyInput] = useState('');
   const [keyBusy, setKeyBusy] = useState(false);
   const [clockNow, setClockNow] = useState(Date.now());
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (menuOpen) { setMenuOpen(false); return true; }
+      if (selected) {
+        if (selected.kind === 'batch') return false;
+        setSelected(null);
+        return true;
+      }
+      if (catalogPage !== 'home') { setCatalogPage('home'); return true; }
+      if (tab !== 'Home') { setTab('Home'); return true; }
+      return false;
+    });
+    return () => subscription.remove();
+  }, [menuOpen, selected, catalogPage, tab]);
   useEffect(() => {
     let active = true;
     AsyncStorage.getItem('master.saved-items.v1').then(raw => {
@@ -170,16 +184,16 @@ export default function App() {
   );
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: c.bg, paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight ?? 24) : 0 }]}>
-      <StatusBar barStyle={dark ? 'light-content' : 'dark-content'} backgroundColor={c.bg} translucent={false} />
-      <View style={[styles.header, { borderBottomColor: c.border }]}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: c.bg }]}>
+      <StatusBar hidden={selected?.kind === 'platform'} barStyle={dark ? 'light-content' : 'dark-content'} backgroundColor={c.bg} translucent={false} />
+      {selected?.kind !== 'platform' ? <View style={[styles.header, { borderBottomColor: c.border }]}>
         <Image source={require('./assets/master-logo.jpg')} style={styles.logoImage} resizeMode="contain" />
         <Text style={[styles.brand, { color: c.text }]}>MASTER</Text>
         <View style={{ flex: 1 }} />
         <TouchableOpacity onPress={() => setSearch(v => v ? '' : ' ')} style={styles.headerIcon}><Text style={[styles.headerIconText, { color: c.text }]}>⌕</Text></TouchableOpacity>
         <TouchableOpacity onPress={() => setTab('Notifications')} style={styles.headerIcon}><Text style={[styles.headerIconText, { color: c.text }]}>♧</Text></TouchableOpacity>
         <TouchableOpacity onPress={() => setMenuOpen(v => !v)} style={styles.headerIcon}><Text style={[styles.headerIconText, { color: c.text }]}>☰</Text></TouchableOpacity>
-      </View>
+      </View> : null}
 
       <Modal visible={menuOpen} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setMenuOpen(false)}>
         <View style={styles.menuBackdrop}>
@@ -281,11 +295,10 @@ export default function App() {
       )}
 
       {selected ? (
-        <View style={[styles.detailOverlay, { backgroundColor: c.bg, padding: selected.kind === 'platform' ? 0 : 14, paddingTop: selected.kind === 'platform' ? 8 : 12 }]}>
-          <View style={styles.detailTopBar}>
+        <View style={[styles.detailOverlay, { backgroundColor: c.bg, padding: selected.kind === 'platform' ? 0 : 14, paddingTop: selected.kind === 'platform' ? 0 : 12 }]}>
+          {selected.kind !== 'platform' ? <View style={styles.detailTopBar}>
             <TouchableOpacity onPress={() => setSelected(null)} style={styles.backRow}><Text style={{ color: c.blue, fontSize: 16 }}>‹  Back</Text></TouchableOpacity>
-            {selected.kind === 'platform' ? <Text numberOfLines={1} style={{color:c.text,fontWeight:'800',flex:1,marginLeft:10}}>{selected.title}</Text> : null}
-          </View>
+          </View> : null}
           {selected.kind === 'batch' && selected.platformId ? (
             <View style={{flex:1,minHeight:0}}>
               <ContentBrowser batchId={selected.id} platformId={selected.platformId} credentials={installation} colors={c} />
@@ -307,7 +320,7 @@ export default function App() {
         </View>
       ) : null}
 
-      <View style={[styles.bottomWrap, { backgroundColor: c.bg }]}>
+      {selected?.kind !== 'platform' ? <View style={[styles.bottomWrap, { backgroundColor: c.bg }]}>
         <View style={[styles.bottomCapsule, { backgroundColor: c.card, borderColor: c.border }]}>
           {(['Home', 'Saved', 'Validity'] as Tab[]).map((item) => {
             const active = tab === item;
@@ -317,7 +330,7 @@ export default function App() {
             </TouchableOpacity>;
           })}
         </View>
-      </View>
+      </View> : null}
     </SafeAreaView>
   );
 }
