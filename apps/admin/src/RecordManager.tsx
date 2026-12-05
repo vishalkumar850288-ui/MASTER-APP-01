@@ -13,7 +13,7 @@ export default function RecordManager({kind}:{kind:Kind}){
  async function save(e:React.FormEvent){e.preventDefault();if(!supabase)return;setBusy(true);setError("");const p:Row={...form};delete p.id;delete p.created_at;delete p.updated_at;delete p.deleted_at;
  try{
  if(kind==="categories"){p.name=String(p.name||"").trim();if(!p.name)throw new Error("Category name is required.");p.sort_order=Number(p.sort_order||0);}
- if(kind==="batches"){p.title=String(p.title||"").trim();p.platform_id=String(p.platform_id||"").trim();p.category_id=String(p.category_id||"").trim()||null;p.banner_url=String(p.banner_url||"").trim()||null;p.description=String(p.description||"");p.sort_order=Number(p.sort_order||0);if(!p.title||!p.platform_id)throw new Error("Batch title and Platform ID are required.");}
+ if(kind==="batches"){delete p.is_free;delete p.platform_type;p.title=String(p.title||"").trim();p.platform_id=String(p.platform_id||"").trim();p.category_id=String(p.category_id||"").trim()||null;p.banner_url=String(p.banner_url||"").trim()||null;p.description=String(p.description||"");p.sort_order=Number(p.sort_order||0);if(!p.title||!p.platform_id)throw new Error("Batch title and Platform ID are required.");}
  if(kind==="platforms"){p.name=String(p.name||"").trim();p.banner_url=String(p.banner_url||"").trim()||null;p.web_url=String(p.web_url||"").trim()||null;p.sort_order=Number(p.sort_order||0);if(!p.name)throw new Error("Platform name is required.");}
  if(kind==="notifications"){p.title=String(p.title||"").trim();p.body=String(p.body||"").trim();if(!p.title)throw new Error("Notification title is required.");}
  p.updated_at=new Date().toISOString();
