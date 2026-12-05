@@ -2,10 +2,10 @@ import React, { useEffect, useMemo, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   Alert, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TextInput,
-  TouchableOpacity, View, useColorScheme, Platform,
+  TouchableOpacity, View, useColorScheme, Platform, Linking,
 } from 'react-native';
 import { WebView } from 'react-native-webview';
-import { loadHomeData, getAccessStatus, redeemAccessKey, AccessStatus, HomeBatch, HomeCategory, HomePlatform, InstallationCredentials } from './src/lib/masterApi';
+import { loadHomeData, getAccessStatus, redeemAccessKey, getAdminPanelUrl, AccessStatus, HomeBatch, HomeCategory, HomePlatform, InstallationCredentials } from './src/lib/masterApi';
 import { ensureInstallationRegistered } from './src/lib/installation';
 import ContentBrowser from './src/ContentBrowser';
 
@@ -149,7 +149,7 @@ export default function App() {
       {menuOpen ? (
         <View style={[styles.menu, { backgroundColor: c.card, borderColor: c.border }]}>
           {['Change Theme', 'Saved Items', 'Notifications', 'Admin Panel', 'Share App', 'Support', 'About MASTER'].map(label => (
-            <TouchableOpacity key={label} onPress={() => { if (label === 'Change Theme') setTheme(dark ? 'light' : 'dark'); if (label === 'Saved Items') setTab('Saved'); setMenuOpen(false); }} style={styles.menuRow}>
+            <TouchableOpacity key={label} onPress={async () => { setMenuOpen(false); if (label === 'Change Theme') setTheme(dark ? 'light' : 'dark'); if (label === 'Saved Items') setTab('Saved'); if (label === 'Admin Panel') { try { const url = await getAdminPanelUrl(); if (!url) { Alert.alert('Admin Panel not ready', 'Admin website link is not configured yet.'); return; } await Linking.openURL(url); } catch (error) { Alert.alert('Could not open Admin Panel', error instanceof Error ? error.message : 'Please try again.'); } } }} style={styles.menuRow}>
               <Text style={{ color: c.text, fontSize: 14 }}>{label}</Text><Text style={{ color: c.muted }}>›</Text>
             </TouchableOpacity>
           ))}
