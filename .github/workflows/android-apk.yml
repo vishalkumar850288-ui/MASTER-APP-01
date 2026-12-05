@@ -35,13 +35,25 @@ jobs:
         working-directory: apps/student
         run: npx expo prebuild --platform android --no-install
 
-      - name: Inspect generated Gradle paths
+      - name: Configure Expo entry file for workspace build
         working-directory: apps/student/android
         run: |
-          echo '--- app/build.gradle (first 45 lines) ---'
-          nl -ba app/build.gradle | sed -n '1,45p'
-          echo '--- Node module resolution ---'
-          node -e "console.log('cwd=' + process.cwd()); console.log('expo=' + require.resolve('expo/package.json')); console.log('react-native=' + require.resolve('react-native/package.json'))"
+          python3 - <<'PY'
+          from pathlib import Path
+          gradle = Path('app/build.gradle')
+          source = gradle.read_text()
+          lines = source.splitlines()
+          for index, line in enumerate(lines):
+              if line.strip().startswith('entryFile = file('):
+                  lines[index] = '    entryFile = file("${projectRoot}/../../node_modules/expo/AppEntry.js")'
+                  break
+          else:
+              raise SystemExit('Expo entryFile configuration was not found')
+          gradle.write_text('\n'.join(lines) + '\n')
+          print('Configured entry file:', (Path('../..') / '../../node_modules/expo/AppEntry.js').resolve())
+          PY
+          test -f ../../../node_modules/expo/AppEntry.js
+
 
       - name: Build installable debug APK
         working-directory: apps/student/android
