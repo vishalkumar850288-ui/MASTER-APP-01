@@ -5,7 +5,7 @@ import {
   TouchableOpacity, View, useColorScheme, Platform, Linking, Modal, Share,
 } from 'react-native';
 import { WebView } from 'react-native-webview';
-import { loadHomeData, getAccessStatus, redeemAccessKey, getAdminPanelUrl, AccessStatus, HomeBatch, HomeCategory, HomePlatform, InstallationCredentials } from './src/lib/masterApi';
+import { loadHomeData, getAccessStatus, redeemAccessKey, getAdminPanelUrl, getGenerateKeyUrl, AccessStatus, HomeBatch, HomeCategory, HomePlatform, InstallationCredentials } from './src/lib/masterApi';
 import { ensureInstallationRegistered } from './src/lib/installation';
 import ContentBrowser from './src/ContentBrowser';
 
@@ -229,7 +229,7 @@ export default function App() {
             <Text style={[styles.sectionTitle, { color: c.text, marginBottom: 12 }]}>Verify Key</Text>
             <TextInput value={keyInput} onChangeText={setKeyInput} placeholder="Enter your access key" placeholderTextColor={c.muted} autoCapitalize="characters" autoCorrect={false} style={[styles.keyInput, { color: c.text, borderColor: c.border }]} />
             <TouchableOpacity disabled={keyBusy || !installation} onPress={verifyAccessKey} style={[styles.primaryButton, { backgroundColor: c.blue, opacity: keyBusy || !installation ? 0.65 : 1 }]}><Text style={styles.primaryButtonText}>{keyBusy ? 'Verifying…' : 'Verify Key'}</Text></TouchableOpacity>
-            <TouchableOpacity onPress={() => Alert.alert('Generate Key', 'Key generation link will be connected from Admin Settings.')} style={styles.generateButton}><Text style={{ color: c.blue, fontWeight: '700' }}>Generate Key ↗</Text></TouchableOpacity>
+            <TouchableOpacity onPress={async () => { try { const url = await getGenerateKeyUrl(); if (!url) { Alert.alert('Generate Key link not set', 'Please ask the MASTER Admin to add a valid HTTPS Generate Key URL in App Settings.'); return; } await Linking.openURL(url); } catch (error) { Alert.alert('Could not open Generate Key', error instanceof Error ? error.message : 'Please try again.'); } }} style={styles.generateButton}><Text style={{ color: c.blue, fontWeight: '700' }}>Generate Key ↗</Text></TouchableOpacity>
           </View>
           <View style={[styles.formCard, { backgroundColor: c.card, borderColor: c.border }]}>
             <Text style={[styles.sectionTitle, { color: c.text }]}>Device Verification</Text>
