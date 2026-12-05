@@ -21,7 +21,6 @@ export type HomeCategory = {
 
 export type HomeBatch = {
   id: string;
-  platform_id: string;
   category_id: string | null;
   title: string;
   banner_url: string | null;
@@ -85,7 +84,7 @@ export async function loadHomeData() {
       .is('deleted_at', null)
       .order('sort_order'),
     supabase!.from('batches')
-      .select('id,platform_id,category_id,title,banner_url,description,is_featured,sort_order')
+      .select('id,category_id,title,banner_url,description,is_featured,sort_order')
       .eq('is_active', true)
       .is('deleted_at', null)
       .or(`publish_at.is.null,publish_at.lte.${new Date().toISOString()}`)
@@ -142,7 +141,7 @@ export function redeemAccessKey(credentials: InstallationCredentials, key: strin
 
 export function loadProtectedContent(
   credentials: InstallationCredentials,
-  platformId: string,
+  batchId: string,
   action: 'subjects' | 'chapters' | 'topics' | 'classes' | 'class_resources',
   parent: { batch_id?: string; subject_id?: string; chapter_id?: string; topic_id?: string; class_id?: string },
 ) {
@@ -152,7 +151,7 @@ export function loadProtectedContent(
       action,
       install_id: credentials.installId,
       install_token: credentials.installToken,
-      platform_id: platformId,
+      batch_id: batchId,
       ...parent,
     },
   );
@@ -160,7 +159,7 @@ export function loadProtectedContent(
 
 export function refreshProtectedMedia(
   credentials: InstallationCredentials,
-  platformId: string,
+  batchId: string,
   mediaType: 'video' | 'pdf' | 'quiz',
   id: string,
 ) {
@@ -170,7 +169,7 @@ export function refreshProtectedMedia(
       action: 'refresh_media',
       install_id: credentials.installId,
       install_token: credentials.installToken,
-      platform_id: platformId,
+      batch_id: batchId,
       media_type: mediaType,
       ...(mediaType === 'video' ? { class_id: id } : { resource_id: id }),
     },
