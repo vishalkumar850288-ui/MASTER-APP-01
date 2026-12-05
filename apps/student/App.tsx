@@ -2,14 +2,14 @@ import React, { useEffect, useMemo, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   Alert, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TextInput, Image,
-  TouchableOpacity, View, useColorScheme, Platform, Linking,
+  TouchableOpacity, View, useColorScheme, Platform, Linking, Modal, Share,
 } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { loadHomeData, getAccessStatus, redeemAccessKey, getAdminPanelUrl, AccessStatus, HomeBatch, HomeCategory, HomePlatform, InstallationCredentials } from './src/lib/masterApi';
 import { ensureInstallationRegistered } from './src/lib/installation';
 import ContentBrowser from './src/ContentBrowser';
 
-type Tab = 'Home' | 'Saved' | 'Validity';
+type Tab = 'Home' | 'Saved' | 'Validity' | 'Notifications';
 type Theme = 'light' | 'dark';
 type Tile = { id: string; title: string; subtitle: string; kind: 'batch' | 'platform'; tag?: string; platformId?: string; categoryId?: string | null };
 
@@ -142,12 +142,14 @@ export default function App() {
         <Text style={[styles.brand, { color: c.text }]}>MASTER</Text>
         <View style={{ flex: 1 }} />
         <TouchableOpacity onPress={() => setSearch(v => v ? '' : ' ')} style={styles.headerIcon}><Text style={[styles.headerIconText, { color: c.text }]}>⌕</Text></TouchableOpacity>
-        <TouchableOpacity onPress={() => setTab('Home')} style={styles.headerIcon}><Text style={[styles.headerIconText, { color: c.text }]}>♧</Text></TouchableOpacity>
+        <TouchableOpacity onPress={() => setTab('Notifications')} style={styles.headerIcon}><Text style={[styles.headerIconText, { color: c.text }]}>♧</Text></TouchableOpacity>
         <TouchableOpacity onPress={() => setMenuOpen(v => !v)} style={styles.headerIcon}><Text style={[styles.headerIconText, { color: c.text }]}>☰</Text></TouchableOpacity>
       </View>
 
-      {menuOpen ? (
-        <View style={[styles.menu, { backgroundColor: c.card, borderColor: c.border }]}>
+      <Modal visible={menuOpen} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setMenuOpen(false)}>
+        <View style={styles.menuBackdrop}>
+          <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={() => setMenuOpen(false)} />
+          <View style={[styles.menu, { backgroundColor: c.card, borderColor: c.border }]}>
           {['Change Theme', 'Saved Items', 'Notifications', 'Admin Panel', 'Share App', 'Support', 'About MASTER'].map(label => (
             <TouchableOpacity key={label} onPress={async () => {
               setMenuOpen(false);
@@ -160,15 +162,16 @@ export default function App() {
                 { text: 'Telegram Support Bot', onPress: () => Linking.openURL('https://t.me/masersupportbot').catch(() => Alert.alert('Unable to open link', 'Please try again.')) },
                 { text: 'Cancel', style: 'cancel' },
               ]);
-              if (label === 'Share App') Alert.alert('Share MASTER', 'App sharing link will be configured in Admin Settings.');
-              if (label === 'Notifications') Alert.alert('Notifications', 'You can view the latest MASTER updates here soon.');
+              if (label === 'Share App') { try { await Share.share({ message: 'Learn with MASTER. Open the MASTER app to explore batches, platforms and classes.' }); } catch (error) { Alert.alert('Share failed', error instanceof Error ? error.message : 'Please try again.'); } }
+              if (label === 'Notifications') setTab('Notifications');
               if (label === 'About MASTER') Alert.alert('About MASTER', 'MASTER • Learn with clarity');
             }} style={styles.menuRow}>
               <Text style={{ color: c.text, fontSize: 14 }}>{label}</Text><Text style={{ color: c.muted }}>›</Text>
             </TouchableOpacity>
           ))}
+          </View>
         </View>
-      ) : null}
+      </Modal>
 
       {tab === 'Home' ? (
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
@@ -197,6 +200,15 @@ export default function App() {
             {!homeLoading && filteredPlatforms.length===0 ? <Text style={[styles.empty,{color:c.muted}]}>No platforms available yet.</Text> : null}
           </Section>
           <Text style={[styles.footerNote, { color: c.muted }]}>MASTER • Learn with clarity</Text>
+        </ScrollView>
+      ) : tab === 'Notifications' ? (
+        <ScrollView contentContainerStyle={styles.content}>
+          <Text style={[styles.pageTitle, { color: c.text }]}>Notifications</Text>
+          <View style={[styles.formCard, { backgroundColor: c.card, borderColor: c.border, alignItems: 'center', paddingVertical: 30 }]}>
+            <Text style={{ fontSize: 32, color: c.muted }}>♧</Text>
+            <Text style={[styles.tileTitle, { color: c.text, marginTop: 10 }]}>No notifications yet</Text>
+            <Text style={[styles.muted, { color: c.muted, textAlign: 'center', marginTop: 5 }]}>MASTER updates and announcements will appear here.</Text>
+          </View>
         </ScrollView>
       ) : tab === 'Saved' ? (
         <ScrollView contentContainerStyle={styles.content}>
@@ -292,7 +304,8 @@ const styles = StyleSheet.create({
   brand: { fontSize: 16, fontWeight: '900', letterSpacing: 1.4, marginLeft: 10 },
   headerIcon: { width: 34, height: 40, alignItems: 'center', justifyContent: 'center' },
   headerIconText: { fontSize: 23 },
-  menu: { position: 'absolute', zIndex: 20, right: 14, top: 62, width: 225, borderWidth: 1, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 7, elevation: 10 },
+  menuBackdrop: { flex: 1, backgroundColor: '#00000035', alignItems: 'flex-end', paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight ?? 24) + 62 : 70, paddingRight: 14 },
+  menu: { width: 245, borderWidth: 1, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 7, elevation: 18 },
   menuRow: { minHeight: 43, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#71809630' },
   content: { paddingHorizontal: 18, paddingTop: 18, paddingBottom: 110 },
   hero: { minHeight: 166, borderRadius: 23, padding: 19, flexDirection: 'row', alignItems: 'center', overflow: 'hidden' },
