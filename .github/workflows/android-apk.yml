@@ -58,7 +58,7 @@ jobs:
                   inserted = True
           if not inserted:
               raise SystemExit('React Gradle configuration block was not found')
-          gradle.write_text('\\n'.join(updated) + '\\n')
+          gradle.write_text('\n'.join(updated) + '\n')
           print('Configured embedded JS bundle for debug APK')
           PY
           test -f ../../../node_modules/expo/AppEntry.js
