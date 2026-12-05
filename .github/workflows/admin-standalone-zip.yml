@@ -1,5 +1,4 @@
 name: MASTER Admin standalone ZIP
-
 on:
   workflow_dispatch:
   push:
@@ -15,20 +14,33 @@ jobs:
   package-admin:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install standalone dependencies
+        working-directory: apps/admin
+        run: npm install
+      - name: Build Admin Panel
+        working-directory: apps/admin
+        run: npm run build
       - name: Package Admin Panel only
         run: |
-          mkdir -p release
-          cp -a apps/admin release/MASTER-Admin-Panel
-          rm -rf release/MASTER-Admin-Panel/node_modules release/MASTER-Admin-Panel/dist
+          mkdir -p release/MASTER-Admin-Panel
+          rsync -a apps/admin/ release/MASTER-Admin-Panel/ --exclude node_modules --exclude dist --exclude .env --exclude .env.local
+          cat > release/MASTER-Admin-Panel/DEPLOY-TO-VERCEL.txt <<'EOF'
+          MASTER Admin Panel — Vercel deployment
+          1. Extract this ZIP.
+          2. Import the extracted MASTER-Admin-Panel folder/repository into Vercel.
+          3. Framework: Vite; Build Command: npm run build; Output Directory: dist.
+          4. Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in Vercel Environment Variables.
+          5. Deploy. Never add a service-role/secret key to frontend variables.
+          PWA: open the deployed HTTPS URL in Chrome and choose Install app.
+          EOF
           cd release
           zip -qr MASTER-Admin-Panel.zip MASTER-Admin-Panel
           unzip -t MASTER-Admin-Panel.zip
-          echo "ZIP contents:"
-          unzip -l MASTER-Admin-Panel.zip | tail -n 8
-      - name: Upload ZIP backup
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: MASTER-Admin-Panel-ZIP
           path: release/MASTER-Admin-Panel.zip
