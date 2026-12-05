@@ -1,5 +1,5 @@
-const CACHE = "master-admin-shell-v1";
-const SHELL = ["/", "/manifest.webmanifest", "/master-admin-icon.svg"];
+const CACHE = "master-admin-shell-v2";
+const SHELL = ["/", "/manifest.webmanifest", "/master-logo.jpg"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)));
   self.skipWaiting();
