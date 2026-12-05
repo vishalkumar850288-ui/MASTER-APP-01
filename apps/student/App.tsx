@@ -149,7 +149,21 @@ export default function App() {
       {menuOpen ? (
         <View style={[styles.menu, { backgroundColor: c.card, borderColor: c.border }]}>
           {['Change Theme', 'Saved Items', 'Notifications', 'Admin Panel', 'Share App', 'Support', 'About MASTER'].map(label => (
-            <TouchableOpacity key={label} onPress={async () => { setMenuOpen(false); if (label === 'Change Theme') setTheme(dark ? 'light' : 'dark'); if (label === 'Saved Items') setTab('Saved'); if (label === 'Admin Panel') { try { const url = await getAdminPanelUrl(); if (!url) { Alert.alert('Admin Panel not ready', 'Admin website link is not configured yet.'); return; } await Linking.openURL(url); } catch (error) { Alert.alert('Could not open Admin Panel', error instanceof Error ? error.message : 'Please try again.'); } } }} style={styles.menuRow}>
+            <TouchableOpacity key={label} onPress={async () => {
+              setMenuOpen(false);
+              if (label === 'Change Theme') setTheme(dark ? 'light' : 'dark');
+              if (label === 'Saved Items') setTab('Saved');
+              if (label === 'Admin Panel') { try { const url = await getAdminPanelUrl(); if (!url) { Alert.alert('Admin Panel not ready', 'Admin website link is not configured yet.'); return; } await Linking.openURL(url); } catch (error) { Alert.alert('Could not open Admin Panel', error instanceof Error ? error.message : 'Please try again.'); } }
+              if (label === 'Support') Alert.alert('MASTER Support', 'Choose a support channel', [
+                { text: 'WhatsApp Channel', onPress: () => Linking.openURL('https://whatsapp.com/channel/0029VbDhCb617EmrsE2wyX1U').catch(() => Alert.alert('Unable to open link', 'Please try again.')) },
+                { text: 'Telegram Channel', onPress: () => Linking.openURL('https://t.me/master_mind_batch').catch(() => Alert.alert('Unable to open link', 'Please try again.')) },
+                { text: 'Telegram Support Bot', onPress: () => Linking.openURL('https://t.me/masersupportbot').catch(() => Alert.alert('Unable to open link', 'Please try again.')) },
+                { text: 'Cancel', style: 'cancel' },
+              ]);
+              if (label === 'Share App') Alert.alert('Share MASTER', 'App sharing link will be configured in Admin Settings.');
+              if (label === 'Notifications') Alert.alert('Notifications', 'You can view the latest MASTER updates here soon.');
+              if (label === 'About MASTER') Alert.alert('About MASTER', 'MASTER • Learn with clarity');
+            }} style={styles.menuRow}>
               <Text style={{ color: c.text, fontSize: 14 }}>{label}</Text><Text style={{ color: c.muted }}>›</Text>
             </TouchableOpacity>
           ))}
