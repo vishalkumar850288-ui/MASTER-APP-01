@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TextInput,
+  Alert, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TextInput,
   TouchableOpacity, View, useColorScheme,
 } from 'react-native';
 import { StatusBar as ExpoStatusBar } from 'expo-status-bar';
-import { loadHomeData, HomeBatch, HomeCategory, HomePlatform, InstallationCredentials } from './src/lib/masterApi';
+import { loadHomeData, getAccessStatus, redeemAccessKey, AccessStatus, HomeBatch, HomeCategory, HomePlatform, InstallationCredentials } from './src/lib/masterApi';
 import { ensureInstallationRegistered } from './src/lib/installation';
 import ContentBrowser from './src/ContentBrowser';
 
@@ -27,6 +27,11 @@ export default function App() {
   const [homeError, setHomeError] = useState('');
   const [installation, setInstallation] = useState<InstallationCredentials | null>(null);
   const [installationError, setInstallationError] = useState('');
+  const [accessStatus, setAccessStatus] = useState<AccessStatus | null>(null);
+  const [accessLoading, setAccessLoading] = useState(false);
+  const [keyInput, setKeyInput] = useState('');
+  const [keyBusy, setKeyBusy] = useState(false);
+  const [clockNow, setClockNow] = useState(Date.now());
   useEffect(() => {
     let active = true;
     ensureInstallationRegistered().then(value => { if (active) { setInstallation(value); setInstallationError(''); } }).catch(error => { if (active) setInstallationError(error instanceof Error ? error.message : 'Secure device setup failed.'); });
@@ -41,6 +46,35 @@ export default function App() {
     }).finally(() => { if (active) setHomeLoading(false); });
     return () => { active = false; };
   }, []);
+  useEffect(() => {
+    if (!installation) return;
+    let active = true;
+    setAccessLoading(true);
+    getAccessStatus(installation).then(status => { if (active) setAccessStatus(status); })
+      .catch(error => { if (active) setAccessStatus({ ok: false, error: error instanceof Error ? error.message : 'Could not load access status.' }); })
+      .finally(() => { if (active) setAccessLoading(false); });
+    return () => { active = false; };
+  }, [installation]);
+  useEffect(() => {
+    const timer = setInterval(() => setClockNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const verifyAccessKey = async () => {
+    if (!installation) { Alert.alert('Please wait', 'Secure device setup is still starting.'); return; }
+    if (!keyInput.trim()) { Alert.alert('Enter key', 'Please enter your access key.'); return; }
+    setKeyBusy(true);
+    try {
+      const result = await redeemAccessKey(installation, keyInput.trim());
+      setAccessStatus(result);
+      if (result.has_access) { setKeyInput(''); Alert.alert('Access activated', 'Your MASTER access has been updated.'); }
+      else Alert.alert('Key not activated', result.error || 'Please check the key and try again.');
+    } catch (error) {
+      Alert.alert('Verification failed', error instanceof Error ? error.message : 'Please try again.');
+    } finally { setKeyBusy(false); }
+  };
+  const expiryMs = accessStatus?.expires_at ? new Date(accessStatus.expires_at).getTime() : null;
+  const remainingMs = expiryMs === null ? null : Math.max(0, expiryMs - clockNow);
+  const remainingText = remainingMs === null ? (accessStatus?.has_access ? 'LIFETIME' : '--:--') : `${String(Math.floor(remainingMs / 3600000)).padStart(2,'0')}:${String(Math.floor((remainingMs % 3600000) / 60000)).padStart(2,'0')}:${String(Math.floor((remainingMs % 60000) / 1000)).padStart(2,'0')}`;
   const dark = theme === 'dark';
   const c = dark ? palette.dark : palette.light;
 
@@ -138,15 +172,15 @@ export default function App() {
         <ScrollView contentContainerStyle={styles.content}>
           <Text style={[styles.pageTitle, { color: c.text }]}>Validity</Text>
           <View style={[styles.validityCard, { backgroundColor: c.card, borderColor: c.border }]}>
-            <View style={[styles.validityCircle, { borderColor: c.blue }]}><Text style={[styles.validityValue, { color: c.text }]}>--:--</Text><Text style={[styles.muted, { color: c.muted, fontSize: 11 }]}>REMAINING</Text></View>
-            <Text style={[styles.tileTitle, { color: c.text, marginTop: 18 }]}>Access status</Text>
-            <Text style={[styles.muted, { color: c.muted, textAlign: 'center', marginTop: 5 }]}>Connect a valid key to view your access time.</Text>
+            <View style={[styles.validityCircle, { borderColor: c.blue }]}><Text style={[styles.validityValue, { color: c.text, fontSize: remainingText === 'LIFETIME' ? 18 : 25 }]}>{remainingText}</Text><Text style={[styles.muted, { color: c.muted, fontSize: 11 }]}>REMAINING</Text></View>
+            <Text style={[styles.tileTitle, { color: c.text, marginTop: 18 }]}>{accessStatus?.has_access ? 'Access active' : 'No active access'}</Text>
+            <Text style={[styles.muted, { color: c.muted, textAlign: 'center', marginTop: 5 }]}>{accessLoading ? 'Checking your access…' : accessStatus?.has_access ? (accessStatus.verified === false ? 'Key active • Device verification pending' : 'Your MASTER access is active.') : accessStatus?.error || 'Enter a valid access key to activate access.'}</Text>
           </View>
           <View style={[styles.formCard, { backgroundColor: c.card, borderColor: c.border }]}>
             <Text style={[styles.sectionTitle, { color: c.text, marginBottom: 12 }]}>Verify Key</Text>
-            <TextInput placeholder="Enter your access key" placeholderTextColor={c.muted} autoCapitalize="characters" style={[styles.keyInput, { color: c.text, borderColor: c.border }]} />
-            <TouchableOpacity style={[styles.primaryButton, { backgroundColor: c.blue }]}><Text style={styles.primaryButtonText}>Verify Key</Text></TouchableOpacity>
-            <TouchableOpacity style={styles.generateButton}><Text style={{ color: c.blue, fontWeight: '700' }}>Generate Key ↗</Text></TouchableOpacity>
+            <TextInput value={keyInput} onChangeText={setKeyInput} placeholder="Enter your access key" placeholderTextColor={c.muted} autoCapitalize="characters" autoCorrect={false} style={[styles.keyInput, { color: c.text, borderColor: c.border }]} />
+            <TouchableOpacity disabled={keyBusy || !installation} onPress={verifyAccessKey} style={[styles.primaryButton, { backgroundColor: c.blue, opacity: keyBusy || !installation ? 0.65 : 1 }]}><Text style={styles.primaryButtonText}>{keyBusy ? 'Verifying…' : 'Verify Key'}</Text></TouchableOpacity>
+            <TouchableOpacity onPress={() => Alert.alert('Generate Key', 'Key generation link will be connected from Admin Settings.')} style={styles.generateButton}><Text style={{ color: c.blue, fontWeight: '700' }}>Generate Key ↗</Text></TouchableOpacity>
           </View>
           <View style={[styles.formCard, { backgroundColor: c.card, borderColor: c.border }]}>
             <Text style={[styles.sectionTitle, { color: c.text }]}>Device Verification</Text>
