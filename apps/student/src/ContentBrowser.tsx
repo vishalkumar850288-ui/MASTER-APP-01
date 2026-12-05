@@ -252,7 +252,7 @@ export default function ContentBrowser({ batchId, platformId, credentials, color
           />
         </View>
       ) : selectedClass ? (
-        <ScrollView contentContainerStyle={{ paddingBottom: 28 }} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrent} tintColor={colors.blue} colors={[colors.blue]} />}>
+        <ScrollView contentContainerStyle={{ paddingBottom: 110 }} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrent} tintColor={colors.blue} colors={[colors.blue]} />}>
           {videoUrl ? (
             <ClassVideoPlayer uri={videoUrl} title={selectedClass.title} colors={colors} resumeKey={selectedClass.id} nextTitle={nextClass?.title} onNext={nextClass ? playNextVideo : undefined} />
           ) : (
@@ -286,7 +286,7 @@ export default function ContentBrowser({ batchId, platformId, credentials, color
           {!loading && !error && items.length === 0 ? (
             <Text style={{ color: colors.muted, fontSize: 12, paddingVertical: 18 }}>No {level.toLowerCase()} published yet.</Text>
           ) : null}
-          <ScrollView keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrent} tintColor={colors.blue} colors={[colors.blue]} />}>
+          <ScrollView contentContainerStyle={{ paddingBottom: 110 }} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrent} tintColor={colors.blue} colors={[colors.blue]} />}>
             {items.map(item => (
               <TouchableOpacity
                 key={item.id}
