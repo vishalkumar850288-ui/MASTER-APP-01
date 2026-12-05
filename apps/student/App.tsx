@@ -223,7 +223,7 @@ export default function App() {
           <View style={[styles.validityCard, { backgroundColor: c.card, borderColor: c.border }]}>
             <View style={[styles.validityCircle, { borderColor: c.blue }]}><Text style={[styles.validityValue, { color: c.text, fontSize: remainingText === 'LIFETIME' ? 18 : 25 }]}>{remainingText}</Text><Text style={[styles.muted, { color: c.muted, fontSize: 11 }]}>REMAINING</Text></View>
             <Text style={[styles.tileTitle, { color: c.text, marginTop: 18 }]}>{accessStatus?.has_access ? 'Access active' : 'No active access'}</Text>
-            <Text style={[styles.muted, { color: c.muted, textAlign: 'center', marginTop: 5 }]}>{accessLoading ? 'Checking your access…' : accessStatus?.has_access ? (accessStatus.verified === false ? 'Key active • Device verification pending' : 'Your MASTER access is active.') : accessStatus?.error || 'Enter a valid access key to activate access.'}</Text>
+            <Text style={[styles.muted, { color: c.muted, textAlign: 'center', marginTop: 5 }]}>{accessLoading ? 'Checking your access…' : accessStatus?.has_access ? 'Your MASTER access is active.' : accessStatus?.error || 'Enter a valid access key to activate access.'}</Text>
           </View>
           <View style={[styles.formCard, { backgroundColor: c.card, borderColor: c.border }]}>
             <Text style={[styles.sectionTitle, { color: c.text, marginBottom: 12 }]}>Verify Key</Text>
@@ -233,8 +233,8 @@ export default function App() {
           </View>
           <View style={[styles.formCard, { backgroundColor: c.card, borderColor: c.border }]}>
             <Text style={[styles.sectionTitle, { color: c.text }]}>Device Verification</Text>
-            <Text style={[styles.muted, { color: c.muted, marginTop: 6 }]}>Device verification will appear here when the secure provider flow is configured.</Text>
-            <TouchableOpacity style={[styles.secondaryButton, { borderColor: c.blue }]}><Text style={{ color: c.blue, fontWeight: '700' }}>Verify Device</Text></TouchableOpacity>
+            <Text style={[styles.muted, { color: c.muted, marginTop: 6 }]}>Device verification is temporarily paused. You can use a valid Key for access. This option will be connected later.</Text>
+            <TouchableOpacity onPress={() => Alert.alert('Coming later', 'Device verification will be connected in a future update. For now, use Verify Key to activate access.')} style={[styles.secondaryButton, { borderColor: c.blue }]}><Text style={{ color: c.blue, fontWeight: '700' }}>Verify Device · Coming Soon</Text></TouchableOpacity>
           </View>
         </ScrollView>
       )}
