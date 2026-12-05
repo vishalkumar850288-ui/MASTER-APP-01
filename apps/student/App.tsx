@@ -2,9 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   Alert, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TextInput,
-  TouchableOpacity, View, useColorScheme,
+  TouchableOpacity, View, useColorScheme, Platform,
 } from 'react-native';
-import { StatusBar as ExpoStatusBar } from 'expo-status-bar';
 import { WebView } from 'react-native-webview';
 import { loadHomeData, getAccessStatus, redeemAccessKey, AccessStatus, HomeBatch, HomeCategory, HomePlatform, InstallationCredentials } from './src/lib/masterApi';
 import { ensureInstallationRegistered } from './src/lib/installation';
@@ -136,9 +135,8 @@ export default function App() {
   );
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: c.bg }]}>
-      <StatusBar barStyle={dark ? 'light-content' : 'dark-content'} />
-      <ExpoStatusBar style={dark ? 'light' : 'dark'} />
+    <SafeAreaView style={[styles.safe, { backgroundColor: c.bg, paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight ?? 24) : 0 }]}>
+      <StatusBar barStyle={dark ? 'light-content' : 'dark-content'} backgroundColor={c.bg} translucent={false} />
       <View style={[styles.header, { borderBottomColor: c.border }]}>
         <View style={[styles.logo, { backgroundColor: c.blue }]}><Text style={styles.logoText}>M</Text></View>
         <Text style={[styles.brand, { color: c.text }]}>MASTER</Text>
@@ -275,11 +273,11 @@ const palette = {
 };
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  header: { height: 58, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth },
+  header: { minHeight: 58, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth },
   logo: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   logoText: { color: '#FFFFFF', fontWeight: '900', fontSize: 23, fontStyle: 'italic' },
-  brand: { fontSize: 18, fontWeight: '900', letterSpacing: 1.4, marginLeft: 10 },
-  headerIcon: { width: 38, height: 40, alignItems: 'center', justifyContent: 'center' },
+  brand: { fontSize: 16, fontWeight: '900', letterSpacing: 1.4, marginLeft: 10 },
+  headerIcon: { width: 34, height: 40, alignItems: 'center', justifyContent: 'center' },
   headerIconText: { fontSize: 23 },
   menu: { position: 'absolute', zIndex: 20, right: 14, top: 62, width: 225, borderWidth: 1, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 7, elevation: 10 },
   menuRow: { minHeight: 43, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#71809630' },
@@ -317,9 +315,9 @@ const styles = StyleSheet.create({
   primaryButtonText: { color: '#FFFFFF', fontWeight: '800', fontSize: 13 },
   generateButton: { alignItems: 'center', padding: 13 },
   secondaryButton: { height: 44, borderRadius: 13, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginTop: 14 },
-  bottomWrap: { position: 'absolute', bottom: 0, left: 0, right: 0, paddingHorizontal: 28, paddingTop: 8, paddingBottom: 9 },
-  bottomCapsule: { height: 55, borderRadius: 30, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingHorizontal: 5, elevation: 7 },
-  navItem: { minWidth: 91, height: 43, borderRadius: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
+  bottomWrap: { position: 'absolute', bottom: 0, left: 0, right: 0, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 9 },
+  bottomCapsule: { minHeight: 55, borderRadius: 30, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingHorizontal: 5, elevation: 7 },
+  navItem: { flex: 1, minWidth: 0, height: 43, borderRadius: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
   detailOverlay: { ...StyleSheet.absoluteFillObject, zIndex: 30, padding: 20, paddingTop: 56 },
   platformWeb: { flex: 1, minHeight: 300, marginTop: 14, borderWidth: 1, borderRadius: 16, overflow: 'hidden' },
   platformWebView: { flex: 1, backgroundColor: 'transparent' },
