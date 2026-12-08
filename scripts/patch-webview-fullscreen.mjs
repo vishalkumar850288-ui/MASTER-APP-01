@@ -6,7 +6,10 @@ const chromePath = path.join(root, 'node_modules/react-native-webview/android/sr
 const managerPath = path.join(root, 'node_modules/react-native-webview/android/src/main/java/com/reactnativecommunity/webview/RNCWebViewManagerImpl.kt');
 
 if (!fs.existsSync(chromePath) || !fs.existsSync(managerPath)) {
-  throw new Error('react-native-webview 13.16.0 Android sources were not found; fullscreen patch was not applied.');
+  const message = 'react-native-webview Android sources were not installed in this workspace; skipping the optional postinstall patch.';
+  if (process.env.REQUIRE_WEBVIEW_FULLSCREEN_PATCH === '1') throw new Error(message);
+  console.log(message);
+  process.exit(0);
 }
 
 let chrome = fs.readFileSync(chromePath, 'utf8');
