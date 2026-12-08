@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Alert, BackHandler, Modal, Platform, Pressable, ScrollView, StatusBar, Text, TouchableOpacity,
+  ActivityIndicator, Alert, AppState, BackHandler, Modal, Platform, Pressable, ScrollView, StatusBar, Text, TouchableOpacity,
   View, useWindowDimensions,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -9,6 +9,7 @@ import { VideoView, useVideoPlayer } from 'expo-video';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import * as Brightness from 'expo-brightness';
 import * as NavigationBar from 'expo-navigation-bar';
+import SystemNavigationBar from 'react-native-system-navigation-bar';
 import { findOfflineVideo, saveOfflineVideo } from './lib/offlineDownloads';
 import { WebView } from 'react-native-webview';
 
@@ -49,6 +50,25 @@ const fmt = (value: number) => {
   return `${Math.floor(safe / 60)}:${String(Math.floor(safe % 60)).padStart(2, '0')}`;
 };
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+const applyFullscreenSystemBars = async (hidden: boolean) => {
+  StatusBar.setHidden(hidden, 'none');
+  if (Platform.OS !== 'android') return;
+  try {
+    if (hidden) {
+      // Native WindowInsetsController immersive-sticky works with both
+      // three-button and gesture navigation, including Android 15+ edge-to-edge.
+      await SystemNavigationBar.setImmersive('sticky');
+      await NavigationBar.setVisibilityAsync('hidden');
+    } else {
+      await SystemNavigationBar.setImmersive('sticky', false);
+      await SystemNavigationBar.show('both');
+      await NavigationBar.setVisibilityAsync('visible');
+    }
+  } catch {
+    // Keep the player usable on OEM builds that restrict a system-bar operation.
+  }
+};
+
 
 async function persistCompleted(key: string, storageKey: string) {
   try {
@@ -158,22 +178,24 @@ function Mp4Player({ uri, title, colors, resumeKey, nextTitle, onNext, downloadI
     lastLandscape.current = landscape;
   }, [width, height, autoFull]);
 
-  // Apply system-bar visibility only for the current fullscreen state.
-  // Do not restore bars in this effect's cleanup: React runs that cleanup on
-  // every fullscreen toggle, which can race the next "hidden" request.
+  // Use native immersive-sticky mode instead of relying only on Expo's
+  // navigation-bar visibility API (which cannot hide gesture navigation).
+  // Transient bars may appear only during a system-edge swipe and auto-hide.
   useEffect(() => {
-    StatusBar.setHidden(full, 'none');
-    if (Platform.OS === 'android') {
-      NavigationBar.setVisibilityAsync(full ? 'hidden' : 'visible').catch(() => undefined);
-    }
+    void applyFullscreenSystemBars(full);
+  }, [full]);
+
+  // Re-apply after Android returns the app to the foreground.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') void applyFullscreenSystemBars(full);
+    });
+    return () => subscription.remove();
   }, [full]);
 
   // Restore Android system UI only when the player is actually unmounted.
   useEffect(() => () => {
-    StatusBar.setHidden(false, 'none');
-    if (Platform.OS === 'android') {
-      NavigationBar.setVisibilityAsync('visible').catch(() => undefined);
-    }
+    void applyFullscreenSystemBars(false);
   }, []);
 
   useEffect(() => {
@@ -503,22 +525,20 @@ function Mp4Player({ uri, title, colors, resumeKey, nextTitle, onNext, downloadI
 
 function YouTubePlayer({ uri, title, colors }: Props) {
   const [youtubeFull, setYoutubeFull] = useState(false);
-  // Keep both Android system bars hidden throughout YouTube fullscreen.
-  // On Android 15+ edge-to-edge, visibility is supported; behavior controls are deprecated.
-  // Cleanup is intentionally separate so a fullscreen state change cannot
-  // momentarily restore the bars before the next hide request is applied.
+  // Keep native immersive-sticky mode active for YouTube fullscreen too.
   useEffect(() => {
-    StatusBar.setHidden(youtubeFull, 'none');
-    if (Platform.OS === 'android') {
-      NavigationBar.setVisibilityAsync(youtubeFull ? 'hidden' : 'visible').catch(() => undefined);
-    }
+    void applyFullscreenSystemBars(youtubeFull);
+  }, [youtubeFull]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') void applyFullscreenSystemBars(youtubeFull);
+    });
+    return () => subscription.remove();
   }, [youtubeFull]);
 
   useEffect(() => () => {
-    StatusBar.setHidden(false, 'none');
-    if (Platform.OS === 'android') {
-      NavigationBar.setVisibilityAsync('visible').catch(() => undefined);
-    }
+    void applyFullscreenSystemBars(false);
   }, []);
   const id = youtubeId(uri);
   if (!id) return <View style={{ padding: 14, borderRadius: 14, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, marginBottom: 18 }}><Text style={{ color: colors.text, fontWeight: '700' }}>This YouTube link is not valid.</Text></View>;
