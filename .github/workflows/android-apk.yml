@@ -94,13 +94,13 @@ jobs:
           source = gradle.read_text()
           source = source.replace(
               'defaultConfig {',
-              'defaultConfig {\\n        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"',
+              'defaultConfig {\n        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"',
               1
           )
           if 'androidTestImplementation' not in source:
               source = source.replace(
                   'dependencies {',
-                  "dependencies {\\n    androidTestImplementation 'androidx.test:runner:1.6.2'\\n    androidTestImplementation 'androidx.test.ext:junit:1.2.1'",
+                  "dependencies {\n    androidTestImplementation 'androidx.test:runner:1.6.2'\n    androidTestImplementation 'androidx.test.ext:junit:1.2.1'",
                   1
               )
           gradle.write_text(source)
