@@ -1,7 +1,7 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  Alert, BackHandler, ScrollView, RefreshControl, StatusBar, StyleSheet, Text, TextInput, Image, useWindowDimensions,
+  Alert, AppState, BackHandler, ScrollView, RefreshControl, StatusBar, StyleSheet, Text, TextInput, Image, useWindowDimensions,
   TouchableOpacity, View, useColorScheme, Platform, Linking, Modal, Share,
 } from 'react-native';
 import { WebView } from 'react-native-webview';
@@ -41,12 +41,41 @@ function MasterApp() {
   const [installation, setInstallation] = useState<InstallationCredentials | null>(null);
   const [installationError, setInstallationError] = useState('');
   const [accessStatus, setAccessStatus] = useState<AccessStatus | null>(null);
-  const [accessLoading, setAccessLoading] = useState(false);
+  const [accessLoading, setAccessLoading] = useState(true);
   const [keyInput, setKeyInput] = useState('');
   const [keyBusy, setKeyBusy] = useState(false);
   const [clockNow, setClockNow] = useState(Date.now());
   const [offlineVideos, setOfflineVideos] = useState<OfflineVideo[]>([]);
   const [offlinePlaying, setOfflinePlaying] = useState<OfflineVideo | null>(null);
+  const accessCheckRef = useRef<Promise<boolean> | null>(null);
+
+  const verifyCurrentAccess = useCallback(async (): Promise<boolean> => {
+    if (!installation) return false;
+    if (accessCheckRef.current) return accessCheckRef.current;
+
+    const request = (async () => {
+      setAccessLoading(true);
+      setAccessStatus(null);
+      try {
+        const status = await getAccessStatus(installation);
+        setAccessStatus(status);
+        return status.ok === true && status.has_access === true && status.blocked !== true;
+      } catch (error) {
+        setAccessStatus({
+          ok: false,
+          has_access: false,
+          error: error instanceof Error ? error.message : 'Internet connection is required to verify Saved access.',
+        });
+        return false;
+      } finally {
+        setAccessLoading(false);
+        accessCheckRef.current = null;
+      }
+    })();
+
+    accessCheckRef.current = request;
+    return request;
+  }, [installation]);
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       if (menuOpen) { setMenuOpen(false); return true; }
@@ -82,7 +111,7 @@ function MasterApp() {
   }, [saved, savedLoaded]);
   useEffect(() => {
     let active = true;
-    ensureInstallationRegistered().then(value => { if (active) { setInstallation(value); setInstallationError(''); } }).catch(error => { if (active) setInstallationError(error instanceof Error ? error.message : 'Secure device setup failed.'); });
+    ensureInstallationRegistered().then(value => { if (active) { setInstallation(value); setInstallationError(''); } }).catch(error => { if (active) { const message = error instanceof Error ? error.message : 'Secure device setup failed.'; setInstallationError(message); setAccessStatus({ ok: false, has_access: false, error: message }); setAccessLoading(false); } });
     return () => { active = false; };
   }, []);
   useEffect(() => {
@@ -96,20 +125,24 @@ function MasterApp() {
   }, []);
   useEffect(() => {
     if (!installation) return;
-    let active = true;
-    setAccessLoading(true);
-    getAccessStatus(installation).then(status => { if (active) setAccessStatus(status); })
-      .catch(error => { if (active) setAccessStatus({ ok: false, error: error instanceof Error ? error.message : 'Could not load access status.' }); })
-      .finally(() => { if (active) setAccessLoading(false); });
-    return () => { active = false; };
-  }, [installation]);
+    void verifyCurrentAccess();
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') {
+        void verifyCurrentAccess();
+      } else if (state === 'background' || state === 'inactive') {
+        setAccessStatus(null);
+        setAccessLoading(true);
+      }
+    });
+    return () => subscription.remove();
+  }, [installation, verifyCurrentAccess]);
   useEffect(() => {
     let active = true;
-    if (tab === 'Saved') {
+    if (tab === 'Saved' && accessStatus?.ok === true && accessStatus.has_access === true && accessStatus.blocked !== true && !accessLoading) {
       listOfflineVideos().then(items => { if (active) setOfflineVideos(items); }).catch(() => undefined);
     }
     return () => { active = false; };
-  }, [tab, selected]);
+  }, [tab, selected, accessStatus, accessLoading]);
   useEffect(() => {
     const timer = setInterval(() => setClockNow(Date.now()), 1000);
     return () => clearInterval(timer);
@@ -143,6 +176,20 @@ function MasterApp() {
       Alert.alert('Verification failed', error instanceof Error ? error.message : 'Please try again.');
     } finally { setKeyBusy(false); }
   };
+  useEffect(() => {
+    if (!offlinePlaying) return;
+    const timer = setInterval(() => { void verifyCurrentAccess(); }, 15000);
+    return () => clearInterval(timer);
+  }, [offlinePlaying, verifyCurrentAccess]);
+
+  useEffect(() => {
+    if (!offlinePlaying || !accessStatus) return;
+    if (accessStatus.ok !== true || accessStatus.has_access !== true || accessStatus.blocked === true) {
+      setOfflinePlaying(null);
+      Alert.alert('Saved playback locked', accessStatus.error || 'Your device validity is no longer active. Reconnect and verify access to continue.');
+    }
+  }, [offlinePlaying, accessStatus]);
+
   const expiryMs = accessStatus?.expires_at ? new Date(accessStatus.expires_at).getTime() : null;
   const remainingMs = expiryMs === null ? null : Math.max(0, expiryMs - clockNow);
   const remainingText = remainingMs === null ? (accessStatus?.has_access ? 'LIFETIME' : '--:--') : `${String(Math.floor(remainingMs / 3600000)).padStart(2,'0')}:${String(Math.floor((remainingMs % 3600000) / 60000)).padStart(2,'0')}:${String(Math.floor((remainingMs % 60000) / 1000)).padStart(2,'0')}`;
@@ -153,6 +200,39 @@ function MasterApp() {
   const platformTiles: Tile[] = useMemo(() => platforms.map(item => ({ id:item.id, title:item.name, subtitle:item.is_free?'Free platform':item.platform_type, kind:'platform' })),[platforms]);
   const filteredBatches = useMemo(() => batchTiles.filter(x=>x.title.toLowerCase().includes(search.toLowerCase())),[batchTiles,search]);
   const filteredPlatforms = useMemo(() => platformTiles.filter(x=>x.title.toLowerCase().includes(search.toLowerCase())),[platformTiles,search]);
+  const hasSavedAccess = accessStatus?.ok === true &&
+    accessStatus.has_access === true &&
+    accessStatus.blocked !== true &&
+    !accessLoading;
+
+  const openSavedItems = async () => {
+    const allowed = await verifyCurrentAccess();
+    if (!allowed) {
+      setSelected(null);
+      setTab('Validity');
+      Alert.alert('Saved access locked', 'Internet connection and an active, verified device validity are required to open Saved.');
+      return;
+    }
+    try {
+      setOfflineVideos(await listOfflineVideos());
+    } catch {
+      setOfflineVideos([]);
+    }
+    setSelected(null);
+    setTab('Saved');
+  };
+
+  const playOfflineVideo = async (item: OfflineVideo) => {
+    const allowed = await verifyCurrentAccess();
+    if (!allowed) {
+      setOfflinePlaying(null);
+      setTab('Validity');
+      Alert.alert('Playback locked', 'Connect to the internet and confirm that your device validity is active before playing downloaded videos.');
+      return;
+    }
+    setOfflinePlaying(item);
+  };
+
   const toggleSaved = (id: string) => {
     if (!savedLoaded) return;
     setSaved(old => old.includes(id) ? old.filter(x => x !== id) : [...old, id]);
@@ -242,7 +322,7 @@ function MasterApp() {
             <TouchableOpacity key={label} onPress={async () => {
               setMenuOpen(false);
               if (label === 'Change Theme') setThemeOverride(dark ? 'light' : 'dark');
-              if (label === 'Saved Items') setTab('Saved');
+              if (label === 'Saved Items') void openSavedItems();
               if (label === 'Admin Panel') { try { const url = await getAdminPanelUrl(); if (!url) { Alert.alert('Admin Panel not ready', 'Admin website link is not configured yet.'); return; } await Linking.openURL(url); } catch (error) { Alert.alert('Could not open Admin Panel', error instanceof Error ? error.message : 'Please try again.'); } }
               if (label === 'Support') Alert.alert('MASTER Support', 'Choose a support channel', [
                 { text: 'WhatsApp Channel', onPress: () => Linking.openURL('https://whatsapp.com/channel/0029VbDhCb617EmrsE2wyX1U').catch(() => Alert.alert('Unable to open link', 'Please try again.')) },
@@ -304,7 +384,7 @@ function MasterApp() {
             <Text style={[styles.muted, { color: c.muted, textAlign: 'center', marginTop: 5 }]}>MASTER updates and announcements will appear here.</Text>
           </View>
         </ScrollView>
-      ) : tab === 'Saved' ? (
+      ) : tab === 'Saved' && hasSavedAccess ? (
         <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: windowWidth < 360 ? 12 : 18 }]}>
           <Text style={[styles.pageTitle, { color: c.text }]}>Saved Items</Text>
           <Text style={[styles.muted, { color: c.muted, marginBottom: 16 }]}>Saved batches, platforms and offline videos.</Text>
@@ -313,10 +393,10 @@ function MasterApp() {
               <Text style={[styles.sectionTitle, { color: c.text, marginBottom: 12 }]}>Downloaded Videos · Offline</Text>
               {offlineVideos.map(item => (
                 <View key={item.id} style={{ minHeight: 70, borderWidth: 1, borderColor: c.border, backgroundColor: c.card, borderRadius: 15, padding: 11, marginBottom: 9, flexDirection: 'row', alignItems: 'center' }}>
-                  <TouchableOpacity onPress={() => setOfflinePlaying(item)} style={{ width: 44, height: 44, borderRadius: 13, backgroundColor: c.blue + '20', alignItems: 'center', justifyContent: 'center' }}>
+                  <TouchableOpacity onPress={() => { void playOfflineVideo(item); }} style={{ width: 44, height: 44, borderRadius: 13, backgroundColor: c.blue + '20', alignItems: 'center', justifyContent: 'center' }}>
                     <Text style={{ color: c.blue, fontSize: 18, fontWeight: '900' }}>▶</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity onPress={() => setOfflinePlaying(item)} style={{ flex: 1, marginLeft: 11 }}>
+                  <TouchableOpacity onPress={() => { void playOfflineVideo(item); }} style={{ flex: 1, marginLeft: 11 }}>
                     <Text numberOfLines={2} style={{ color: c.text, fontSize: 13, fontWeight: '800' }}>{item.title}</Text>
                     <Text style={{ color: c.muted, fontSize: 10, marginTop: 4 }}>Available offline · {new Date(item.savedAt).toLocaleDateString()}</Text>
                   </TouchableOpacity>
@@ -331,6 +411,16 @@ function MasterApp() {
           {[...batchTiles, ...platformTiles].filter(x => saved.includes(x.id)).map(item => <TileCard key={item.id} item={item} />)}
           {saved.length === 0 && offlineVideos.length === 0 ? <View style={styles.emptyState}><Text style={{ fontSize: 34, color: c.muted }}>♡</Text><Text style={[styles.emptyTitle, { color: c.text }]}>Nothing saved yet</Text><Text style={[styles.muted, { color: c.muted }]}>Save a batch or platform, or download a video for offline viewing.</Text></View> : null}
         </ScrollView>
+      ) : tab === 'Saved' ? (
+        <View style={[styles.content, { paddingHorizontal: windowWidth < 360 ? 12 : 18 }]}>
+          <Text style={[styles.pageTitle, { color: c.text }]}>Saved is locked</Text>
+          <Text style={[styles.muted, { color: c.muted, marginTop: 8 }]}>
+            {accessLoading ? 'Checking device and validity with MASTER…' : accessStatus?.error || 'Connect to the internet and verify an active validity to open Saved.'}
+          </Text>
+          <TouchableOpacity onPress={() => { void openSavedItems(); }} style={[styles.primaryButton, { backgroundColor: c.blue, marginTop: 18 }]}>
+            <Text style={styles.primaryButtonText}>{accessLoading ? 'Checking…' : 'Verify Again'}</Text>
+          </TouchableOpacity>
+        </View>
       ) : (
         <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: windowWidth < 360 ? 12 : 18 }]}>
           <Text style={[styles.pageTitle, { color: c.text }]}>Validity</Text>
@@ -397,9 +487,9 @@ function MasterApp() {
 
       {selected?.kind !== 'platform' ? <View style={[styles.bottomWrap, { backgroundColor: c.bg }]}>
         <View style={[styles.bottomCapsule, { backgroundColor: c.card, borderColor: c.border }]}>
-          {(['Home', 'Saved', 'Validity'] as Tab[]).map((item) => {
+          {(['Home', 'Saved', 'Validity'] as Tab[]).filter(item => item !== 'Saved' || hasSavedAccess).map((item) => {
             const active = tab === item;
-            return <TouchableOpacity key={item} onPress={() => { setTab(item); setSelected(null); if (item === 'Home') setCatalogPage('home'); }} style={[styles.navItem, active && { backgroundColor: c.blue }]}>
+            return <TouchableOpacity key={item} onPress={() => { if (item === 'Saved') { void openSavedItems(); return; } setTab(item); setSelected(null); if (item === 'Home') setCatalogPage('home'); }} style={[styles.navItem, active && { backgroundColor: c.blue }]}>
               <Text style={{ color: active ? '#FFFFFF' : c.muted, fontSize: 15 }}>{item === 'Home' ? '⌂' : item === 'Saved' ? '♡' : '◷'}</Text>
               <Text style={{ color: active ? '#FFFFFF' : c.muted, fontSize: 11, fontWeight: active ? '700' : '500' }}>{item}</Text>
             </TouchableOpacity>;
