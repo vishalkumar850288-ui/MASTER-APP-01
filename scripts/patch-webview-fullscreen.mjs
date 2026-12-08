@@ -12,8 +12,8 @@ if (!fs.existsSync(chromePath) || !fs.existsSync(managerPath)) {
   process.exit(0);
 }
 
-let chrome = fs.readFileSync(chromePath, 'utf8');
-let manager = fs.readFileSync(managerPath, 'utf8');
+let chrome = fs.readFileSync(chromePath, 'utf8').replace(/\\r\\n/g, '\\n');
+let manager = fs.readFileSync(managerPath, 'utf8').replace(/\\r\\n/g, '\\n');
 
 if (!chrome.includes('public static void applyFullscreenSystemUi')) {
   const importAnchor = 'import android.view.View;\\n';
