@@ -12,15 +12,15 @@ if (!fs.existsSync(chromePath) || !fs.existsSync(managerPath)) {
   process.exit(0);
 }
 
-let chrome = fs.readFileSync(chromePath, 'utf8').replace(/\\r\\n/g, '\\n');
-let manager = fs.readFileSync(managerPath, 'utf8').replace(/\\r\\n/g, '\\n');
+let chrome = fs.readFileSync(chromePath, 'utf8').replace(/\r\n/g, '\n');
+let manager = fs.readFileSync(managerPath, 'utf8').replace(/\r\n/g, '\n');
 
 if (!chrome.includes('public static void applyFullscreenSystemUi')) {
-  const importAnchor = 'import android.view.View;\\n';
+  const importAnchor = 'import android.view.View;\n';
   if (!chrome.includes(importAnchor)) throw new Error('Could not locate Android View import in RNCWebChromeClient.java.');
-  chrome = chrome.replace(importAnchor, importAnchor + 'import android.view.WindowInsets;\\nimport android.view.WindowInsetsController;\\n');
+  chrome = chrome.replace(importAnchor, importAnchor + 'import android.view.WindowInsets;\nimport android.view.WindowInsetsController;\n');
 
-  const constantAnchor = '            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;\\n';
+  const constantAnchor = '            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;\n';
   if (!chrome.includes(constantAnchor)) throw new Error('Could not locate WebView fullscreen UI flags.');
   const helper = `
     
@@ -75,17 +75,17 @@ if (!chrome.includes('public static void applyFullscreenSystemUi')) {
   chrome = chrome.replace(resumeOld, resumeNew);
 }
 
-const oldHide = '                        mVideoView.systemUiVisibility = FULLSCREEN_SYSTEM_UI_VISIBILITY\\n';
+const oldHide = '                        mVideoView.systemUiVisibility = FULLSCREEN_SYSTEM_UI_VISIBILITY\n';
 manager = manager.replace(oldHide, '');
 const addAnchor = '                        rootView.addView(mVideoView, FULLSCREEN_LAYOUT_PARAMS)';
 if (!manager.includes(addAnchor)) throw new Error('Could not locate WebView fullscreen view attachment.');
 if (!manager.includes('applyFullscreenSystemUi(mVideoView, true)')) {
-  manager = manager.replace(addAnchor, addAnchor + '\\n                        RNCWebChromeClient.applyFullscreenSystemUi(mVideoView, true);');
+  manager = manager.replace(addAnchor, addAnchor + '\n                        RNCWebChromeClient.applyFullscreenSystemUi(mVideoView, true);');
 }
 const removeAnchor = '                        rootView.removeView(mVideoView)';
 if (!manager.includes(removeAnchor)) throw new Error('Could not locate WebView fullscreen view removal.');
 if (!manager.includes('applyFullscreenSystemUi(mVideoView, false)')) {
-  manager = manager.replace(removeAnchor, '                        RNCWebChromeClient.applyFullscreenSystemUi(mVideoView, false);\\n' + removeAnchor);
+  manager = manager.replace(removeAnchor, '                        RNCWebChromeClient.applyFullscreenSystemUi(mVideoView, false);\n' + removeAnchor);
 }
 
 fs.writeFileSync(chromePath, chrome);
