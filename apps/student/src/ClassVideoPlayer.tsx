@@ -159,9 +159,20 @@ function Mp4Player({ uri, title, colors, resumeKey, nextTitle, onNext, downloadI
   }, [width, height, autoFull]);
 
   useEffect(() => {
-    if (Platform.OS !== 'android') return;
+    if (Platform.OS !== 'android') {
+      StatusBar.setHidden(full, 'fade');
+      return () => StatusBar.setHidden(false, 'fade');
+    }
+    // Use Android's transient/overlay behavior with immersive navigation hiding.
+    // A normal tap on the video controls will not reveal either system bar.
+    NavigationBar.setBehaviorAsync(full ? 'overlay-swipe' : 'inset-swipe').catch(() => undefined);
     NavigationBar.setVisibilityAsync(full ? 'hidden' : 'visible').catch(() => undefined);
-    return () => { NavigationBar.setVisibilityAsync('visible').catch(() => undefined); };
+    StatusBar.setHidden(full, 'fade');
+    return () => {
+      StatusBar.setHidden(false, 'fade');
+      NavigationBar.setVisibilityAsync('visible').catch(() => undefined);
+      NavigationBar.setBehaviorAsync('inset-swipe').catch(() => undefined);
+    };
   }, [full]);
 
   useEffect(() => {
@@ -492,9 +503,18 @@ function Mp4Player({ uri, title, colors, resumeKey, nextTitle, onNext, downloadI
 function YouTubePlayer({ uri, title, colors }: Props) {
   const [youtubeFull, setYoutubeFull] = useState(false);
   useEffect(() => {
-    if (Platform.OS !== 'android') return;
+    if (Platform.OS !== 'android') {
+      StatusBar.setHidden(youtubeFull, 'fade');
+      return () => StatusBar.setHidden(false, 'fade');
+    }
+    NavigationBar.setBehaviorAsync(youtubeFull ? 'overlay-swipe' : 'inset-swipe').catch(() => undefined);
     NavigationBar.setVisibilityAsync(youtubeFull ? 'hidden' : 'visible').catch(() => undefined);
-    return () => { NavigationBar.setVisibilityAsync('visible').catch(() => undefined); };
+    StatusBar.setHidden(youtubeFull, 'fade');
+    return () => {
+      StatusBar.setHidden(false, 'fade');
+      NavigationBar.setVisibilityAsync('visible').catch(() => undefined);
+      NavigationBar.setBehaviorAsync('inset-swipe').catch(() => undefined);
+    };
   }, [youtubeFull]);
   const id = youtubeId(uri);
   if (!id) return <View style={{ padding: 14, borderRadius: 14, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, marginBottom: 18 }}><Text style={{ color: colors.text, fontWeight: '700' }}>This YouTube link is not valid.</Text></View>;
