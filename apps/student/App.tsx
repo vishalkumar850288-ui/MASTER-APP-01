@@ -10,6 +10,7 @@ import { loadHomeData, getAccessStatus, checkPlatformAccess, redeemAccessKey, ge
 import { ensureInstallationRegistered } from './src/lib/installation';
 import ContentBrowser from './src/ContentBrowser';
 import ClassVideoPlayer from './src/ClassVideoPlayer';
+import FullscreenSystemBars from './src/FullscreenSystemBars';
 import { listOfflineVideos, removeOfflineVideo, OfflineVideo } from './src/lib/offlineDownloads';
 
 type Tab = 'Home' | 'Saved' | 'Validity' | 'Notifications';
@@ -355,6 +356,7 @@ function MasterApp() {
       <Modal visible={!!offlinePlaying} animationType="fade" onRequestClose={() => setOfflinePlaying(null)} statusBarTranslucent navigationBarTranslucent>
         <View style={{ flex: 1, backgroundColor: '#000', justifyContent: 'center' }}>
           <StatusBar hidden />
+          <FullscreenSystemBars hidden={!!offlinePlaying} />
           <View style={{ position: 'absolute', top: 12, left: 14, right: 14, zIndex: 5, flexDirection: 'row', justifyContent: 'flex-end' }}>
             <TouchableOpacity onPress={() => setOfflinePlaying(null)} style={{ backgroundColor: '#FFFFFF20', borderRadius: 20, paddingHorizontal: 15, paddingVertical: 9 }}>
               <Text style={{ color: '#fff', fontWeight: '800' }}>Close</Text>
