@@ -10,6 +10,7 @@ import android.widget.FrameLayout
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.master.fullscreen.MasterFullscreenBarsController
+import com.reactnativecommunity.webview.RNCWebChromeClient
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -20,7 +21,20 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class FullscreenBarsDialogTest {
   @Test
-  fun dialogWindowHidesAndRestoresStatusAndNavigationBars() {
+  fun nativeModalControllerHidesAndRestoresBothSystemBars() {
+    verifyDialogBars { decor, hidden ->
+      MasterFullscreenBarsController.apply(decor, hidden)
+    }
+  }
+
+  @Test
+  fun webViewFullscreenClientHidesAndRestoresBothSystemBars() {
+    verifyDialogBars { decor, hidden ->
+      RNCWebChromeClient.applyFullscreenSystemUi(decor, hidden)
+    }
+  }
+
+  private fun verifyDialogBars(apply: (View, Boolean) -> Unit) {
     val instrumentation = InstrumentationRegistry.getInstrumentation()
     val context = instrumentation.targetContext
     val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)
@@ -40,10 +54,10 @@ class FullscreenBarsDialogTest {
         val decor = testDialog.window?.decorView
           ?: throw AssertionError("Fullscreen dialog window was not created")
         decor.post {
-          MasterFullscreenBarsController.apply(decor, true)
+          apply(decor, true)
           decor.postDelayed({
             hidden.set(systemBarsAreHidden(decor))
-            MasterFullscreenBarsController.apply(decor, false)
+            apply(decor, false)
             decor.postDelayed({
               restored.set(systemBarsAreVisible(decor))
               testDialog.dismiss()
