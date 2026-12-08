@@ -301,36 +301,49 @@ function Mp4Player({ uri, title, colors, resumeKey, nextTitle, onNext }: Props) 
     player.play();
   };
 
-  const controls = (fullscreen: boolean) => (
-    <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: '#000B', paddingHorizontal: fullscreen ? 20 : 12, paddingTop: 10, paddingBottom: 12 }}>
-      <View
-        onLayout={event => setSeekWidth(Math.max(1, event.nativeEvent.layout.width))}
-        onStartShouldSetResponder={() => true}
-        onMoveShouldSetResponder={() => true}
-        onResponderGrant={event => seekTo(event.nativeEvent.locationX)}
-        onResponderMove={event => seekTo(event.nativeEvent.locationX)}
-        style={{ height: 24, justifyContent: 'center', marginBottom: 4 }}
-      >
-        <View style={{ height: 4, backgroundColor: '#FFFFFF55', borderRadius: 4, overflow: 'hidden' }}>
-          <View style={{ height: 4, width: `${player.duration > 0 ? clamp(currentTime / player.duration, 0, 1) * 100 : 0}%`, backgroundColor: colors.blue }} />
+  const topControls = (fullscreen: boolean) => (
+    <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0, paddingTop: fullscreen ? 16 : 7, paddingHorizontal: fullscreen ? 18 : 10 }}>
+      <View style={{ minHeight: 42, borderRadius: 13, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#0009' }}>
+        <Text numberOfLines={1} style={{ color: '#fff', fontSize: 12, fontWeight: '800', flex: 1, marginRight: 10 }}>{title}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <TouchableOpacity onPress={() => { setQualityOpen(true); revealControls(); }} style={{ minHeight: 32, minWidth: 48, paddingHorizontal: 9, borderRadius: 9, backgroundColor: '#FFFFFF20', alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>Auto</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => { setSpeedOpen(true); revealControls(); }} style={{ minHeight: 32, minWidth: 48, paddingHorizontal: 9, borderRadius: 9, backgroundColor: '#FFFFFF20', alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>{speed.toFixed(1)}×</Text>
+          </TouchableOpacity>
+          {fullscreen ? <TouchableOpacity onPress={exitFull} style={{ width: 34, height: 34, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 20 }}>✕</Text></TouchableOpacity> : <TouchableOpacity onPress={enterFull} style={{ width: 34, height: 34, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 21 }}>⛶</Text></TouchableOpacity>}
         </View>
-        <View style={{ position: 'absolute', left: `${player.duration > 0 ? clamp(currentTime / player.duration, 0, 1) * 100 : 0}%`, width: 12, height: 12, marginLeft: -6, borderRadius: 6, backgroundColor: colors.blue, borderWidth: 2, borderColor: '#fff' }} />
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 9 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11 }}>
-          <TouchableOpacity onPress={() => player.seekBy(-10)}><Text style={{ color: '#fff', fontWeight: '800', fontSize: 12 }}>↶ 10</Text></TouchableOpacity>
-          <TouchableOpacity onPress={togglePlayback} style={{ minWidth: 36, alignItems: 'center' }}><Text style={{ color: '#fff', fontSize: 22, fontWeight: '900' }}>{isPlaying ? 'Ⅱ' : '▶'}</Text></TouchableOpacity>
-          <TouchableOpacity onPress={() => player.seekBy(10)}><Text style={{ color: '#fff', fontWeight: '800', fontSize: 12 }}>10 ↷</Text></TouchableOpacity>
-          <Text style={{ color: '#fff', fontSize: 10 }}>{fmt(currentTime)} / {fmt(player.duration)}</Text>
+    </View>
+  );
+
+  const controls = (fullscreen: boolean) => (
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: fullscreen ? 18 : 9, paddingBottom: fullscreen ? 14 : 7 }}>
+      <View style={{ backgroundColor: '#000B', borderRadius: 14, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 9 }}>
+        <View
+          onLayout={event => setSeekWidth(Math.max(1, event.nativeEvent.layout.width))}
+          onStartShouldSetResponder={() => true}
+          onMoveShouldSetResponder={() => true}
+          onResponderGrant={event => seekTo(event.nativeEvent.locationX)}
+          onResponderMove={event => seekTo(event.nativeEvent.locationX)}
+          style={{ height: 25, justifyContent: 'center', marginBottom: 2 }}
+        >
+          <View style={{ height: 4, backgroundColor: '#FFFFFF55', borderRadius: 4, overflow: 'hidden' }}>
+            <View style={{ height: 4, width: `${player.duration > 0 ? clamp(currentTime / player.duration, 0, 1) * 100 : 0}%`, backgroundColor: colors.blue }} />
+          </View>
+          <View style={{ position: 'absolute', left: `${player.duration > 0 ? clamp(currentTime / player.duration, 0, 1) * 100 : 0}%`, width: 12, height: 12, marginLeft: -6, borderRadius: 6, backgroundColor: colors.blue, borderWidth: 2, borderColor: '#fff' }} />
         </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <TouchableOpacity onPress={() => adjustVolume(-0.1)}><Text style={{ color: '#fff', fontSize: 11 }}>VOL−</Text></TouchableOpacity>
-          <TouchableOpacity onPress={() => adjustVolume(0.1)}><Text style={{ color: '#fff', fontSize: 11 }}>VOL+</Text></TouchableOpacity>
-          <TouchableOpacity onPress={() => setQualityOpen(true)}><Text style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>Quality</Text></TouchableOpacity>
-          <TouchableOpacity onPress={() => setSpeedOpen(true)}><Text style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>{speed.toFixed(1)}x</Text></TouchableOpacity>
-          <TouchableOpacity onPress={markCompleted}><Text style={{ color: completed ? '#7EE0A4' : '#fff', fontSize: 11 }}>{completed ? '✓ Done' : 'Completed'}</Text></TouchableOpacity>
-          {fullscreen ? <TouchableOpacity onPress={() => setLocked(value => !value)}><Text style={{ color: locked ? '#7EE0A4' : '#fff', fontSize: 12 }}>{locked ? 'Unlock' : 'Lock'}</Text></TouchableOpacity> : <TouchableOpacity onPress={enterFull}><Text style={{ color: '#fff', fontSize: 20 }}>⛶</Text></TouchableOpacity>}
-          {fullscreen ? <TouchableOpacity onPress={exitFull}><Text style={{ color: '#fff', fontSize: 17 }}>✕</Text></TouchableOpacity> : null}
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <Text style={{ color: '#fff', fontSize: 11, fontVariant: ['tabular-nums'] }}>{fmt(currentTime)} / {fmt(player.duration)}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: fullscreen ? 15 : 11 }}>
+            <TouchableOpacity onPress={() => player.seekBy(-10)} style={{ minWidth: 34, minHeight: 34, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 12, fontWeight: '800' }}>↶10</Text></TouchableOpacity>
+            <TouchableOpacity onPress={() => adjustVolume(-0.1)} style={{ minWidth: 34, minHeight: 34, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>VOL−</Text></TouchableOpacity>
+            <TouchableOpacity onPress={() => adjustVolume(0.1)} style={{ minWidth: 34, minHeight: 34, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>VOL+</Text></TouchableOpacity>
+            <TouchableOpacity onPress={() => player.seekBy(10)} style={{ minWidth: 34, minHeight: 34, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 12, fontWeight: '800' }}>10↷</Text></TouchableOpacity>
+            <TouchableOpacity onPress={markCompleted} style={{ minWidth: 36, minHeight: 34, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: completed ? '#7EE0A4' : '#fff', fontSize: 11, fontWeight: '800' }}>{completed ? '✓' : 'Done'}</Text></TouchableOpacity>
+            {fullscreen ? <TouchableOpacity onPress={() => setLocked(value => !value)} style={{ minWidth: 34, minHeight: 34, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: locked ? '#7EE0A4' : '#fff', fontSize: 11, fontWeight: '800' }}>{locked ? '🔓' : '🔒'}</Text></TouchableOpacity> : null}
+          </View>
         </View>
       </View>
     </View>
@@ -370,6 +383,7 @@ function Mp4Player({ uri, title, colors, resumeKey, nextTitle, onNext }: Props) 
           <Text style={{ color: '#fff', fontWeight: '800' }}>Unlock screen</Text>
         </TouchableOpacity>
       ) : null}
+      {controlsVisible && !locked ? topControls(fullscreen) : null}
       {controlsVisible && !locked ? controls(fullscreen) : null}
       {status === 'loading' ? <View pointerEvents="none" style={{ position: 'absolute', alignSelf: 'center', backgroundColor: '#0009', padding: 14, borderRadius: 30 }}><ActivityIndicator color="#fff" size="large" /></View> : null}
       {status === 'error' ? (
