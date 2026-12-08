@@ -178,6 +178,7 @@ function Mp4Player({ uri, title, colors, resumeKey, nextTitle, onNext, downloadI
     lastLandscape.current = landscape;
   }, [width, height, autoFull]);
 
+  // Android fullscreen behavior is handled automatically per device navigation mode.
   // Use native immersive-sticky mode instead of relying only on Expo's
   // navigation-bar visibility API (which cannot hide gesture navigation).
   // Transient bars may appear only during a system-edge swipe and auto-hide.
