@@ -35,6 +35,11 @@ jobs:
       - name: Install workspace dependencies
         run: npm install --no-audit --no-fund
 
+      - name: Require Android WebView fullscreen patch
+        env:
+          REQUIRE_WEBVIEW_FULLSCREEN_PATCH: '1'
+        run: node scripts/patch-webview-fullscreen.mjs
+
       - name: Prepare MASTER logo and Android app icon
         run: |
           mkdir -p apps/student/assets
