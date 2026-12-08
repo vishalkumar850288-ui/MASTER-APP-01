@@ -164,7 +164,6 @@ function Mp4Player({ uri, title, colors, resumeKey, nextTitle, onNext, downloadI
   useEffect(() => {
     StatusBar.setHidden(full, 'none');
     if (Platform.OS === 'android') {
-      NavigationBar.setBehaviorAsync(full ? 'overlay-swipe' : 'inset-swipe').catch(() => undefined);
       NavigationBar.setVisibilityAsync(full ? 'hidden' : 'visible').catch(() => undefined);
     }
   }, [full]);
@@ -174,7 +173,6 @@ function Mp4Player({ uri, title, colors, resumeKey, nextTitle, onNext, downloadI
     StatusBar.setHidden(false, 'none');
     if (Platform.OS === 'android') {
       NavigationBar.setVisibilityAsync('visible').catch(() => undefined);
-      NavigationBar.setBehaviorAsync('inset-swipe').catch(() => undefined);
     }
   }, []);
 
@@ -506,12 +504,12 @@ function Mp4Player({ uri, title, colors, resumeKey, nextTitle, onNext, downloadI
 function YouTubePlayer({ uri, title, colors }: Props) {
   const [youtubeFull, setYoutubeFull] = useState(false);
   // Keep both Android system bars hidden throughout YouTube fullscreen.
+  // On Android 15+ edge-to-edge, visibility is supported; behavior controls are deprecated.
   // Cleanup is intentionally separate so a fullscreen state change cannot
   // momentarily restore the bars before the next hide request is applied.
   useEffect(() => {
     StatusBar.setHidden(youtubeFull, 'none');
     if (Platform.OS === 'android') {
-      NavigationBar.setBehaviorAsync(youtubeFull ? 'overlay-swipe' : 'inset-swipe').catch(() => undefined);
       NavigationBar.setVisibilityAsync(youtubeFull ? 'hidden' : 'visible').catch(() => undefined);
     }
   }, [youtubeFull]);
@@ -520,7 +518,6 @@ function YouTubePlayer({ uri, title, colors }: Props) {
     StatusBar.setHidden(false, 'none');
     if (Platform.OS === 'android') {
       NavigationBar.setVisibilityAsync('visible').catch(() => undefined);
-      NavigationBar.setBehaviorAsync('inset-swipe').catch(() => undefined);
     }
   }, []);
   const id = youtubeId(uri);
