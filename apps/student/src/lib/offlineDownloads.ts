@@ -68,7 +68,8 @@ export async function saveOfflineVideo(
   const root = FileSystem.documentDirectory;
   if (!root) throw new Error('Device storage is unavailable.');
   const directory = root + DIRECTORY;
-  await FileSystem.makeDirectoryAsync(directory, { intermediates: true, idempotent: true });
+  const directoryInfo = await FileSystem.getInfoAsync(directory);
+  if (!directoryInfo.exists) await FileSystem.makeDirectoryAsync(directory, { intermediates: true });
 
   const safeId = id.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 72) || 'video';
   const extension = pathname.match(/\.(mp4|m4v|mov|webm|mkv|3gp)$/i)?.[1]?.toLowerCase() || 'mp4';
