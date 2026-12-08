@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, BackHandler, Modal, Pressable, ScrollView, StatusBar, Text, TouchableOpacity,
+  ActivityIndicator, Alert, BackHandler, Modal, Platform, Pressable, ScrollView, StatusBar, Text, TouchableOpacity,
   View, useWindowDimensions,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -8,6 +8,8 @@ import { useEvent } from 'expo';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import * as Brightness from 'expo-brightness';
+import * as NavigationBar from 'expo-navigation-bar';
+import { findOfflineVideo, saveOfflineVideo } from './lib/offlineDownloads';
 import { WebView } from 'react-native-webview';
 
 type PlayerColors = { card: string; text: string; muted: string; border: string; blue: string };
@@ -18,6 +20,9 @@ type Props = {
   resumeKey?: string;
   nextTitle?: string;
   onNext?: () => void;
+  downloadId?: string;
+  isOffline?: boolean;
+  onDownloadComplete?: () => void;
 };
 
 function youtubeId(value: string): string | null {
@@ -55,7 +60,7 @@ async function persistCompleted(key: string, storageKey: string) {
   } catch { /* Completion state is best-effort if device storage is unavailable. */ }
 }
 
-function Mp4Player({ uri, title, colors, resumeKey, nextTitle, onNext }: Props) {
+function Mp4Player({ uri, title, colors, resumeKey, nextTitle, onNext, downloadId, isOffline, onDownloadComplete }: Props) {
   const player = useVideoPlayer({ uri, metadata: { title } }, instance => {
     instance.timeUpdateEventInterval = 0.5;
     instance.preservesPitch = true;
@@ -86,6 +91,9 @@ function Mp4Player({ uri, title, colors, resumeKey, nextTitle, onNext }: Props) 
   const [nextCountdown, setNextCountdown] = useState<number | null>(null);
   const [seekWidth, setSeekWidth] = useState(1);
   const [restored, setRestored] = useState(false);
+  const [downloadBusy, setDownloadBusy] = useState(false);
+  const [downloaded, setDownloaded] = useState(!!isOffline);
+  const [downloadProgress, setDownloadProgress] = useState(0);
 
   const manualFull = useRef(false);
   const lastLandscape = useRef(width > height);
@@ -103,6 +111,7 @@ function Mp4Player({ uri, title, colors, resumeKey, nextTitle, onNext }: Props) 
   const initialBrightness = useRef<number | null>(null);
   const positionKey = `master.video.position.${resumeKey || encodeURIComponent(uri).slice(0, 120)}`;
   const completedKey = 'master.video.completed.v1';
+  const stableDownloadId = downloadId || resumeKey || uri;
 
   const showIndicator = (message: string) => {
     setIndicator(message);
@@ -148,6 +157,20 @@ function Mp4Player({ uri, title, colors, resumeKey, nextTitle, onNext }: Props) 
     }
     lastLandscape.current = landscape;
   }, [width, height, autoFull]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    NavigationBar.setVisibilityAsync(full ? 'hidden' : 'visible').catch(() => undefined);
+    return () => { NavigationBar.setVisibilityAsync('visible').catch(() => undefined); };
+  }, [full]);
+
+  useEffect(() => {
+    let active = true;
+    if (!isOffline) {
+      findOfflineVideo(stableDownloadId).then(item => { if (active) setDownloaded(!!item); }).catch(() => undefined);
+    }
+    return () => { active = false; };
+  }, [stableDownloadId, isOffline]);
 
   useEffect(() => {
     if (full && manualFull.current) {
@@ -300,12 +323,30 @@ function Mp4Player({ uri, title, colors, resumeKey, nextTitle, onNext }: Props) 
     player.replace(uri);
     player.play();
   };
+  const handleDownload = async () => {
+    if (downloadBusy || downloaded || isOffline) return;
+    setDownloadBusy(true);
+    setDownloadProgress(0);
+    try {
+      await saveOfflineVideo(uri, title, stableDownloadId, (written, total) => {
+        if (total > 0) setDownloadProgress(clamp(written / total, 0, 1));
+      });
+      setDownloaded(true);
+      showIndicator('Saved for offline playback');
+      onDownloadComplete?.();
+    } catch (error) {
+      Alert.alert('Download unavailable', error instanceof Error ? error.message : 'This video could not be downloaded.');
+    } finally {
+      setDownloadBusy(false);
+    }
+  };
 
   const topControls = (fullscreen: boolean) => (
     <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0, paddingTop: fullscreen ? 16 : 7, paddingHorizontal: fullscreen ? 18 : 10 }}>
       <View style={{ minHeight: 42, borderRadius: 13, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#0009' }}>
         <Text numberOfLines={1} style={{ color: '#fff', fontSize: 12, fontWeight: '800', flex: 1, marginRight: 10 }}>{title}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          {!isOffline ? <TouchableOpacity disabled={downloadBusy || downloaded} onPress={handleDownload} style={{ minHeight: 32, minWidth: 34, paddingHorizontal: 7, borderRadius: 9, backgroundColor: downloaded ? '#168A55' : '#FFFFFF20', alignItems: 'center', justifyContent: 'center', opacity: downloadBusy ? 0.8 : 1 }}><Text style={{ color: '#fff', fontSize: 11, fontWeight: '900' }}>{downloaded ? '✓' : downloadBusy ? (downloadProgress > 0 ? Math.round(downloadProgress * 100) + '%' : '…') : '↓'}</Text></TouchableOpacity> : null}
           <TouchableOpacity onPress={() => { setQualityOpen(true); revealControls(); }} style={{ minHeight: 32, minWidth: 48, paddingHorizontal: 9, borderRadius: 9, backgroundColor: '#FFFFFF20', alignItems: 'center', justifyContent: 'center' }}>
             <Text style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>Auto</Text>
           </TouchableOpacity>
@@ -408,8 +449,8 @@ function Mp4Player({ uri, title, colors, resumeKey, nextTitle, onNext }: Props) 
       <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700', padding: 12 }}>{title}</Text>
       <Text style={{ color: '#AAB6C8', fontSize: 10, paddingHorizontal: 12, paddingBottom: 10 }}>Tap to show controls · Fullscreen for gestures · Playback resumes where you left off</Text>
 
-      <Modal visible={full} animationType="fade" onRequestClose={exitFull} supportedOrientations={['landscape', 'portrait']} statusBarTranslucent>
-        <StatusBar hidden />
+      <Modal visible={full} animationType="fade" onRequestClose={exitFull} supportedOrientations={['landscape', 'portrait']} statusBarTranslucent navigationBarTranslucent>
+        <StatusBar hidden={full} />
         <View style={{ flex: 1, backgroundColor: '#000' }}>
           {videoSurface(true)}
         </View>
