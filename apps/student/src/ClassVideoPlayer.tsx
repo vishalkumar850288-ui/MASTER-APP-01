@@ -532,7 +532,7 @@ function YouTubePlayer({ uri, title, colors }: Props) {
   const html = `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"></head><body style="margin:0;background:#000"><iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1&controls=1&rel=0&modestbranding=1" title="${title.replace(/[&<>"]/g, '')}" style="position:absolute;inset:0;width:100%;height:100%;border:0" allow="accelerometer;autoplay;clipboard-write;encrypted-media;gyroscope;picture-in-picture;web-share" allowfullscreen></iframe></body></html>`;
   return (
     <View style={{ overflow: 'hidden', borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: '#000', marginBottom: 18 }}>
-      <StatusBar hidden={youtubeFull} />
+
       <View style={{ width: '100%', aspectRatio: 16 / 9 }}>
         <WebView source={{ html, baseUrl: 'https://www.youtube-nocookie.com' }} originWhitelist={['https://www.youtube-nocookie.com', 'https://www.youtube.com', 'about:blank']} javaScriptEnabled domStorageEnabled allowsFullscreenVideo mediaPlaybackRequiresUserAction={false} allowsInlineMediaPlayback mixedContentMode="never" style={{ backgroundColor: '#000' }} />
       </View>
