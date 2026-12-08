@@ -9,6 +9,8 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { loadHomeData, getAccessStatus, checkPlatformAccess, redeemAccessKey, getAdminPanelUrl, getGenerateKeyUrl, AccessStatus, HomeBatch, HomeCategory, HomePlatform, InstallationCredentials } from './src/lib/masterApi';
 import { ensureInstallationRegistered } from './src/lib/installation';
 import ContentBrowser from './src/ContentBrowser';
+import ClassVideoPlayer from './src/ClassVideoPlayer';
+import { listOfflineVideos, removeOfflineVideo, OfflineVideo } from './src/lib/offlineDownloads';
 
 type Tab = 'Home' | 'Saved' | 'Validity' | 'Notifications';
 type Theme = 'light' | 'dark';
@@ -42,6 +44,8 @@ function MasterApp() {
   const [keyInput, setKeyInput] = useState('');
   const [keyBusy, setKeyBusy] = useState(false);
   const [clockNow, setClockNow] = useState(Date.now());
+  const [offlineVideos, setOfflineVideos] = useState<OfflineVideo[]>([]);
+  const [offlinePlaying, setOfflinePlaying] = useState<OfflineVideo | null>(null);
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       if (menuOpen) { setMenuOpen(false); return true; }
@@ -98,6 +102,13 @@ function MasterApp() {
       .finally(() => { if (active) setAccessLoading(false); });
     return () => { active = false; };
   }, [installation]);
+  useEffect(() => {
+    let active = true;
+    if (tab === 'Saved') {
+      listOfflineVideos().then(items => { if (active) setOfflineVideos(items); }).catch(() => undefined);
+    }
+    return () => { active = false; };
+  }, [tab, selected]);
   useEffect(() => {
     const timer = setInterval(() => setClockNow(Date.now()), 1000);
     return () => clearInterval(timer);
@@ -212,7 +223,7 @@ function MasterApp() {
 
   return (
     <SafeAreaView edges={selected?.kind === 'platform' ? [] : ['top', 'bottom', 'left', 'right']} style={[styles.safe, { backgroundColor: c.bg }]}>
-      <StatusBar hidden={selected?.kind === 'platform'} barStyle={dark ? 'light-content' : 'dark-content'} backgroundColor={c.bg} translucent={false} />
+      <StatusBar hidden={selected?.kind === 'platform' || !!offlinePlaying} barStyle={dark ? 'light-content' : 'dark-content'} backgroundColor={c.bg} translucent={false} />
       {selected?.kind !== 'platform' ? <View style={[styles.header, { borderBottomColor: c.border }]}>
         <Image source={require('./assets/master-logo.jpg')} style={styles.logoImage} resizeMode="contain" />
         <Text style={[styles.brand, { color: c.text }]}>MASTER</Text>
@@ -295,9 +306,29 @@ function MasterApp() {
       ) : tab === 'Saved' ? (
         <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: windowWidth < 360 ? 12 : 18 }]}>
           <Text style={[styles.pageTitle, { color: c.text }]}>Saved Items</Text>
-          <Text style={[styles.muted, { color: c.muted, marginBottom: 16 }]}>Your saved batches and platforms stay here.</Text>
+          <Text style={[styles.muted, { color: c.muted, marginBottom: 16 }]}>Saved batches, platforms and offline videos.</Text>
+          {offlineVideos.length > 0 ? (
+            <View style={{ marginBottom: 22 }}>
+              <Text style={[styles.sectionTitle, { color: c.text, marginBottom: 12 }]}>Downloaded Videos · Offline</Text>
+              {offlineVideos.map(item => (
+                <View key={item.id} style={{ minHeight: 70, borderWidth: 1, borderColor: c.border, backgroundColor: c.card, borderRadius: 15, padding: 11, marginBottom: 9, flexDirection: 'row', alignItems: 'center' }}>
+                  <TouchableOpacity onPress={() => setOfflinePlaying(item)} style={{ width: 44, height: 44, borderRadius: 13, backgroundColor: c.blue + '20', alignItems: 'center', justifyContent: 'center' }}>
+                    <Text style={{ color: c.blue, fontSize: 18, fontWeight: '900' }}>▶</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={() => setOfflinePlaying(item)} style={{ flex: 1, marginLeft: 11 }}>
+                    <Text numberOfLines={2} style={{ color: c.text, fontSize: 13, fontWeight: '800' }}>{item.title}</Text>
+                    <Text style={{ color: c.muted, fontSize: 10, marginTop: 4 }}>Available offline · {new Date(item.savedAt).toLocaleDateString()}</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity accessibilityLabel="Delete downloaded video" onPress={() => Alert.alert('Remove download?', 'This video will be deleted from this device.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: async () => { await removeOfflineVideo(item.id); setOfflineVideos(await listOfflineVideos()); } }])} style={{ padding: 10 }}>
+                    <Text style={{ color: '#D65A5A', fontSize: 18, fontWeight: '800' }}>⌫</Text>
+                  </TouchableOpacity>
+                </View>
+              ))}
+            </View>
+          ) : null}
+          <Text style={[styles.sectionTitle, { color: c.text, marginBottom: 12 }]}>Saved Batches & Platforms</Text>
           {[...batchTiles, ...platformTiles].filter(x => saved.includes(x.id)).map(item => <TileCard key={item.id} item={item} />)}
-          {saved.length === 0 ? <View style={styles.emptyState}><Text style={{ fontSize: 34, color: c.muted }}>♡</Text><Text style={[styles.emptyTitle, { color: c.text }]}>Nothing saved yet</Text><Text style={[styles.muted, { color: c.muted }]}>Save a batch or platform to find it here.</Text></View> : null}
+          {saved.length === 0 && offlineVideos.length === 0 ? <View style={styles.emptyState}><Text style={{ fontSize: 34, color: c.muted }}>♡</Text><Text style={[styles.emptyTitle, { color: c.text }]}>Nothing saved yet</Text><Text style={[styles.muted, { color: c.muted }]}>Save a batch or platform, or download a video for offline viewing.</Text></View> : null}
         </ScrollView>
       ) : (
         <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: windowWidth < 360 ? 12 : 18 }]}>
@@ -321,6 +352,18 @@ function MasterApp() {
         </ScrollView>
       )}
 
+      <Modal visible={!!offlinePlaying} animationType="fade" onRequestClose={() => setOfflinePlaying(null)} statusBarTranslucent navigationBarTranslucent>
+        <View style={{ flex: 1, backgroundColor: '#000', justifyContent: 'center' }}>
+          <StatusBar hidden />
+          <View style={{ position: 'absolute', top: 12, left: 14, right: 14, zIndex: 5, flexDirection: 'row', justifyContent: 'flex-end' }}>
+            <TouchableOpacity onPress={() => setOfflinePlaying(null)} style={{ backgroundColor: '#FFFFFF20', borderRadius: 20, paddingHorizontal: 15, paddingVertical: 9 }}>
+              <Text style={{ color: '#fff', fontWeight: '800' }}>Close</Text>
+            </TouchableOpacity>
+          </View>
+          {offlinePlaying ? <ClassVideoPlayer uri={offlinePlaying.uri} title={offlinePlaying.title} colors={c} resumeKey={'offline-' + offlinePlaying.id} isOffline /> : null}
+        </View>
+      </Modal>
+
       {selected ? (
         <View style={[styles.detailOverlay, { backgroundColor: c.bg, padding: selected.kind === 'platform' ? 0 : 14, paddingTop: selected.kind === 'platform' ? 0 : 12 }]}>
           {selected.kind !== 'platform' ? <View style={styles.detailTopBar}>
@@ -328,7 +371,7 @@ function MasterApp() {
           </View> : null}
           {selected.kind === 'batch' ? (
             <View style={{flex:1,minHeight:0}}>
-              <ContentBrowser batchId={selected.id} credentials={installation} colors={c} onExit={() => setSelected(null)} />
+              <ContentBrowser batchId={selected.id} credentials={installation} colors={c} onExit={() => setSelected(null)} onDownloadComplete={() => { listOfflineVideos().then(setOfflineVideos).catch(() => undefined); }} />
             </View>
           ) : selected.kind === 'platform' ? (() => {
             const platform = platforms.find(item => item.id === selected.id);
