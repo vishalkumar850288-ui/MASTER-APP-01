@@ -13,6 +13,7 @@
     "admin:build": "npm run build --workspace=master-admin",
     "student:build": "npm run typecheck --workspace=master-student",
     "android:apk": "eas build --platform android --profile preview",
-    "android:production": "eas build --platform android --profile production"
+    "android:production": "eas build --platform android --profile production",
+    "postinstall": "node scripts/patch-webview-fullscreen.mjs"
   }
 }
