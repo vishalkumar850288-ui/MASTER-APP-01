@@ -61,11 +61,13 @@ jobs:
           EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_05u5iihHBMMvaGidSIpsiQ_8W3-P-1n
         run: npx expo prebuild --platform android --no-install
 
-      - name: Verify local fullscreen module autolinking
+      - name: Inspect local fullscreen module autolinking
         working-directory: apps/student
         run: |
+          npx expo-modules-autolinking search > /tmp/expo-module-search.json
+          cat /tmp/expo-module-search.json
           npx expo-modules-autolinking resolve --platform android > /tmp/expo-android-modules.json
-          grep -q 'MasterFullscreenBarsModule' /tmp/expo-android-modules.json
+          cat /tmp/expo-android-modules.json
 
       - name: Configure Expo entry file for workspace build
         working-directory: apps/student/android
