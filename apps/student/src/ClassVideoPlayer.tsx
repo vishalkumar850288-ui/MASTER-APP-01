@@ -10,6 +10,7 @@ import * as ScreenOrientation from 'expo-screen-orientation';
 import * as Brightness from 'expo-brightness';
 import * as NavigationBar from 'expo-navigation-bar';
 import SystemNavigationBar from 'react-native-system-navigation-bar';
+import FullscreenSystemBars from './FullscreenSystemBars';
 import { findOfflineVideo, saveOfflineVideo } from './lib/offlineDownloads';
 import { WebView } from 'react-native-webview';
 
@@ -487,6 +488,7 @@ function Mp4Player({ uri, title, colors, resumeKey, nextTitle, onNext, downloadI
       <Modal visible={full} animationType="fade" onRequestClose={exitFull} supportedOrientations={['landscape', 'portrait']} statusBarTranslucent navigationBarTranslucent>
         <StatusBar hidden={full} />
         <View style={{ flex: 1, backgroundColor: '#000' }}>
+          <FullscreenSystemBars hidden={full} />
           {videoSurface(true)}
         </View>
       </Modal>
