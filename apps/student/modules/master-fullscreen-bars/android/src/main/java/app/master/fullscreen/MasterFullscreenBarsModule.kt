@@ -35,6 +35,12 @@ class MasterFullscreenBarsView(
 
   private fun applySystemBars() {
     val windowDecor = rootView ?: return
+    MasterFullscreenBarsController.apply(windowDecor, hidden)
+  }
+}
+
+object MasterFullscreenBarsController {
+  fun apply(windowDecor: View, hidden: Boolean) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
       val controller = windowDecor.windowInsetsController ?: return
       controller.systemBarsBehavior =
