@@ -158,22 +158,25 @@ function Mp4Player({ uri, title, colors, resumeKey, nextTitle, onNext, downloadI
     lastLandscape.current = landscape;
   }, [width, height, autoFull]);
 
+  // Apply system-bar visibility only for the current fullscreen state.
+  // Do not restore bars in this effect's cleanup: React runs that cleanup on
+  // every fullscreen toggle, which can race the next "hidden" request.
   useEffect(() => {
-    if (Platform.OS !== 'android') {
-      StatusBar.setHidden(full, 'fade');
-      return () => StatusBar.setHidden(false, 'fade');
+    StatusBar.setHidden(full, 'none');
+    if (Platform.OS === 'android') {
+      NavigationBar.setBehaviorAsync(full ? 'overlay-swipe' : 'inset-swipe').catch(() => undefined);
+      NavigationBar.setVisibilityAsync(full ? 'hidden' : 'visible').catch(() => undefined);
     }
-    // Use Android's transient/overlay behavior with immersive navigation hiding.
-    // A normal tap on the video controls will not reveal either system bar.
-    NavigationBar.setBehaviorAsync(full ? 'overlay-swipe' : 'inset-swipe').catch(() => undefined);
-    NavigationBar.setVisibilityAsync(full ? 'hidden' : 'visible').catch(() => undefined);
-    StatusBar.setHidden(full, 'fade');
-    return () => {
-      StatusBar.setHidden(false, 'fade');
+  }, [full]);
+
+  // Restore Android system UI only when the player is actually unmounted.
+  useEffect(() => () => {
+    StatusBar.setHidden(false, 'none');
+    if (Platform.OS === 'android') {
       NavigationBar.setVisibilityAsync('visible').catch(() => undefined);
       NavigationBar.setBehaviorAsync('inset-swipe').catch(() => undefined);
-    };
-  }, [full]);
+    }
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -502,20 +505,24 @@ function Mp4Player({ uri, title, colors, resumeKey, nextTitle, onNext, downloadI
 
 function YouTubePlayer({ uri, title, colors }: Props) {
   const [youtubeFull, setYoutubeFull] = useState(false);
+  // Keep both Android system bars hidden throughout YouTube fullscreen.
+  // Cleanup is intentionally separate so a fullscreen state change cannot
+  // momentarily restore the bars before the next hide request is applied.
   useEffect(() => {
-    if (Platform.OS !== 'android') {
-      StatusBar.setHidden(youtubeFull, 'fade');
-      return () => StatusBar.setHidden(false, 'fade');
+    StatusBar.setHidden(youtubeFull, 'none');
+    if (Platform.OS === 'android') {
+      NavigationBar.setBehaviorAsync(youtubeFull ? 'overlay-swipe' : 'inset-swipe').catch(() => undefined);
+      NavigationBar.setVisibilityAsync(youtubeFull ? 'hidden' : 'visible').catch(() => undefined);
     }
-    NavigationBar.setBehaviorAsync(youtubeFull ? 'overlay-swipe' : 'inset-swipe').catch(() => undefined);
-    NavigationBar.setVisibilityAsync(youtubeFull ? 'hidden' : 'visible').catch(() => undefined);
-    StatusBar.setHidden(youtubeFull, 'fade');
-    return () => {
-      StatusBar.setHidden(false, 'fade');
+  }, [youtubeFull]);
+
+  useEffect(() => () => {
+    StatusBar.setHidden(false, 'none');
+    if (Platform.OS === 'android') {
       NavigationBar.setVisibilityAsync('visible').catch(() => undefined);
       NavigationBar.setBehaviorAsync('inset-swipe').catch(() => undefined);
-    };
-  }, [youtubeFull]);
+    }
+  }, []);
   const id = youtubeId(uri);
   if (!id) return <View style={{ padding: 14, borderRadius: 14, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, marginBottom: 18 }}><Text style={{ color: colors.text, fontWeight: '700' }}>This YouTube link is not valid.</Text></View>;
   const html = `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"></head><body style="margin:0;background:#000"><iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1&controls=1&rel=0&modestbranding=1" title="${title.replace(/[&<>"]/g, '')}" style="position:absolute;inset:0;width:100%;height:100%;border:0" allow="accelerometer;autoplay;clipboard-write;encrypted-media;gyroscope;picture-in-picture;web-share" allowfullscreen></iframe></body></html>`;
