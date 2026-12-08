@@ -26,6 +26,13 @@ class MasterFullscreenBarsView(
     post { applySystemBars() }
   }
 
+  override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+    super.onWindowFocusChanged(hasWindowFocus)
+    if (hasWindowFocus) {
+      post { applySystemBars() }
+    }
+  }
+
   private fun applySystemBars() {
     val windowDecor = rootView ?: return
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
