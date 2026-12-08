@@ -30,7 +30,7 @@ if (!chrome.includes('public static void applyFullscreenSystemUi')) {
      */
     public static void applyFullscreenSystemUi(View view, boolean hidden) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            view.post(() -> {
+            Runnable apply = () -> {
                 WindowInsetsController controller = view.getWindowInsetsController();
                 if (controller == null) return;
                 controller.setSystemBarsBehavior(
@@ -42,9 +42,18 @@ if (!chrome.includes('public static void applyFullscreenSystemUi')) {
                 } else {
                     controller.show(types);
                 }
-            });
+            };
+            if (hidden) {
+                view.post(apply);
+            } else {
+                apply.run();
+            }
         } else {
-            view.setSystemUiVisibility(hidden ? FULLSCREEN_SYSTEM_UI_VISIBILITY : View.SYSTEM_UI_FLAG_VISIBLE);
+            if (hidden) {
+                view.post(() -> view.setSystemUiVisibility(FULLSCREEN_SYSTEM_UI_VISIBILITY));
+            } else {
+                view.setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);
+            }
         }
     }
 `;
