@@ -70,12 +70,12 @@ const oldHide = '                        mVideoView.systemUiVisibility = FULLSCR
 if (manager.includes(oldHide)) {
   manager = manager.replace(oldHide, '');
 }
-const addAnchor = '                        rootView.addView(mVideoView, FULLSCREEN_LAYOUT_PARAMS);';
+const addAnchor = '                        rootView.addView(mVideoView, FULLSCREEN_LAYOUT_PARAMS)';
 if (!manager.includes(addAnchor)) throw new Error('Could not locate WebView fullscreen view attachment.');
 if (!manager.includes('applyFullscreenSystemUi(mVideoView, true)')) {
   manager = manager.replace(addAnchor, addAnchor + '\n                        RNCWebChromeClient.applyFullscreenSystemUi(mVideoView, true);');
 }
-const removeAnchor = '                        rootView.removeView(mVideoView);';
+const removeAnchor = '                        rootView.removeView(mVideoView)';
 if (!manager.includes(removeAnchor)) throw new Error('Could not locate WebView fullscreen view removal.');
 if (!manager.includes('applyFullscreenSystemUi(mVideoView, false)')) {
   manager = manager.replace(removeAnchor, '                        RNCWebChromeClient.applyFullscreenSystemUi(mVideoView, false);\n' + removeAnchor);
