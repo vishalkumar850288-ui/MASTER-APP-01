@@ -10,6 +10,10 @@ on:
       - 'package-lock.json'
       - '.github/workflows/android-apk.yml'
 
+concurrency:
+  group: master-android-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   android-debug-apk:
     runs-on: ubuntu-latest
