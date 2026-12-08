@@ -83,6 +83,39 @@ jobs:
           PY
           test -f ../../../node_modules/expo/AppEntry.js
 
+      - name: Prepare fullscreen system bar instrumentation test
+        working-directory: apps/student/android
+        run: |
+          mkdir -p app/src/androidTest/java/app/master/student
+          cp ../androidTest/app/master/student/FullscreenBarsDialogTest.kt app/src/androidTest/java/app/master/student/
+          python3 - <<'PY'
+          from pathlib import Path
+          gradle = Path('app/build.gradle')
+          source = gradle.read_text()
+          source = source.replace(
+              'defaultConfig {',
+              'defaultConfig {\\n        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"',
+              1
+          )
+          if 'androidTestImplementation' not in source:
+              source = source.replace(
+                  'dependencies {',
+                  "dependencies {\\n    androidTestImplementation 'androidx.test:runner:1.6.2'\\n    androidTestImplementation 'androidx.test.ext:junit:1.2.1'",
+                  1
+              )
+          gradle.write_text(source)
+          PY
+
+      - name: Verify dialog fullscreen system bars on Android 16 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: cd apps/student/android && ./gradlew connectedDebugAndroidTest --no-daemon
+
       - name: Build installable debug APK
         working-directory: apps/student/android
         run: |
