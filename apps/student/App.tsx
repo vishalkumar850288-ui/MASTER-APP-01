@@ -59,7 +59,7 @@ function MasterApp() {
       try {
         const status = await getAccessStatus(installation);
         setAccessStatus(status);
-        return status.ok === true && status.has_access === true && status.blocked !== true;
+        return status.ok === true && status.has_access === true && status.blocked !== true && (status.verification_required !== true || status.device_verified === true);
       } catch (error) {
         setAccessStatus({
           ok: false,
@@ -138,7 +138,7 @@ function MasterApp() {
   }, [installation, verifyCurrentAccess]);
   useEffect(() => {
     let active = true;
-    if (tab === 'Saved' && accessStatus?.ok === true && accessStatus.has_access === true && accessStatus.blocked !== true && !accessLoading) {
+    if (tab === 'Saved' && accessStatus?.ok === true && accessStatus.has_access === true && accessStatus.blocked !== true && (accessStatus.verification_required !== true || accessStatus.device_verified === true) && !accessLoading) {
       listOfflineVideos().then(items => { if (active) setOfflineVideos(items); }).catch(() => undefined);
     }
     return () => { active = false; };
@@ -203,6 +203,7 @@ function MasterApp() {
   const hasSavedAccess = accessStatus?.ok === true &&
     accessStatus.has_access === true &&
     accessStatus.blocked !== true &&
+    (accessStatus.verification_required !== true || accessStatus.device_verified === true) &&
     !accessLoading;
 
   const openSavedItems = async () => {
