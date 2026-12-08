@@ -10,6 +10,11 @@ export type AccessStatus = {
   has_access?: boolean;
   expires_at?: string | null;
   verified?: boolean;
+  blocked?: boolean;
+  device_verified?: boolean;
+  verification_required?: boolean;
+  verified_until?: string | null;
+  server_now?: string;
   error?: string;
 };
 
