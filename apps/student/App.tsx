@@ -177,10 +177,10 @@ function MasterApp() {
     } finally { setKeyBusy(false); }
   };
   useEffect(() => {
-    if (!offlinePlaying) return;
-    const timer = setInterval(() => { void verifyCurrentAccess(); }, 15000);
+    if (!offlinePlaying && tab !== 'Saved') return;
+    const timer = setInterval(() => { void verifyCurrentAccess(); }, 30000);
     return () => clearInterval(timer);
-  }, [offlinePlaying, verifyCurrentAccess]);
+  }, [offlinePlaying, tab, verifyCurrentAccess]);
 
   useEffect(() => {
     if (!offlinePlaying || !accessStatus) return;
