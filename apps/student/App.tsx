@@ -318,7 +318,7 @@ function MasterApp() {
         <View style={styles.menuBackdrop}>
           <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={() => setMenuOpen(false)} />
           <View style={[styles.menu, { backgroundColor: c.card, borderColor: c.border }]}>
-          {['Change Theme', 'Saved Items', 'Notifications', 'Admin Panel', 'Share App', 'Support', 'About MASTER'].map(label => (
+          {['Change Theme', 'Saved Items', 'Notifications', 'Admin Panel', 'Share App', 'Support', 'About MASTER'].filter(label => label !== 'Saved Items' || hasSavedAccess).map(label => (
             <TouchableOpacity key={label} onPress={async () => {
               setMenuOpen(false);
               if (label === 'Change Theme') setThemeOverride(dark ? 'light' : 'dark');
