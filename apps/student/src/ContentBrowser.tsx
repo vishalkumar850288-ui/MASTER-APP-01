@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import ClassVideoPlayer from './ClassVideoPlayer';
 import { WebView } from 'react-native-webview';
-import { ActivityIndicator, Alert, BackHandler, RefreshControl, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, BackHandler, Modal, RefreshControl, ScrollView, StatusBar, Text, TouchableOpacity, View } from 'react-native';
 import {
   InstallationCredentials,
   ContentItem,
@@ -46,6 +46,7 @@ export default function ContentBrowser({ batchId, credentials, colors, onExit }:
   const [openingMedia, setOpeningMedia] = useState('');
   const [videoUrl, setVideoUrl] = useState('');
   const [resourceUrl, setResourceUrl] = useState('');
+  const [resourceHtml, setResourceHtml] = useState('');
   const [resourceTitle, setResourceTitle] = useState('');
   const [resourceKind, setResourceKind] = useState<'pdf' | 'quiz' | null>(null);
   const [error, setError] = useState('');
@@ -133,6 +134,18 @@ export default function ContentBrowser({ batchId, credentials, colors, onExit }:
       else {
         setResourceUrl(result.url);
         setResourceTitle(title);
+        if (kind === 'quiz') {
+          // Fetch the signed HTML document as markup, then render it in a clean
+          // WebView document. Some storage links label .html files as text/plain,
+          // which makes WebView display the source instead of rendering it.
+          const response = await fetch(result.url);
+          if (!response.ok) throw new Error(`Quiz could not be loaded (HTTP ${response.status}).`);
+          const markup = await response.text();
+          if (!markup.trim()) throw new Error('This quiz file is empty.');
+          setResourceHtml(markup);
+        } else {
+          setResourceHtml('');
+        }
         setResourceKind(kind);
       }
     } catch (reason) {
@@ -166,6 +179,7 @@ export default function ContentBrowser({ batchId, credentials, colors, onExit }:
   const goBack = useCallback(() => {
     if (resourceKind) {
       setResourceUrl('');
+      setResourceHtml('');
       setResourceTitle('');
       setResourceKind(null);
       return;
@@ -231,10 +245,10 @@ export default function ContentBrowser({ batchId, credentials, colors, onExit }:
         </View>
       ) : null}
 
-      {resourceKind ? (
+      {resourceKind === 'pdf' ? (
         <View style={{ flex: 1, minHeight: 360, borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card }}>
           <View style={{ minHeight: 48, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: colors.border }}>
-            <Text numberOfLines={1} style={{ color: colors.text, fontWeight: '800', flex: 1 }}>{resourceKind === 'pdf' ? 'PDF Notes' : 'Quiz'} · {resourceTitle}</Text>
+            <Text numberOfLines={1} style={{ color: colors.text, fontWeight: '800', flex: 1 }}>PDF Notes · {resourceTitle}</Text>
             <TouchableOpacity onPress={goBack} style={{ padding: 8 }}><Text style={{ color: colors.blue, fontWeight: '800' }}>Close</Text></TouchableOpacity>
           </View>
           <WebView
@@ -245,8 +259,8 @@ export default function ContentBrowser({ batchId, credentials, colors, onExit }:
             allowsFullscreenVideo
             setSupportMultipleWindows={false}
             startInLoadingState
-            renderLoading={() => <View style={{ flex: 1, minHeight: 240, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator color={colors.blue} /><Text style={{ color: colors.muted, marginTop: 8 }}>Opening {resourceKind === 'pdf' ? 'PDF' : 'quiz'}…</Text></View>}
-            onError={() => Alert.alert('Unable to open', 'This file or quiz could not be displayed inside MASTER.')}
+            renderLoading={() => <View style={{ flex: 1, minHeight: 240, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator color={colors.blue} /><Text style={{ color: colors.muted, marginTop: 8 }}>Opening PDF…</Text></View>}
+            onError={() => Alert.alert('Unable to open', 'This PDF could not be displayed inside MASTER.')}
             style={{ flex: 1, backgroundColor: colors.card }}
           />
         </View>
@@ -303,6 +317,28 @@ export default function ContentBrowser({ batchId, credentials, colors, onExit }:
           </ScrollView>
         </>
       )}
+      <Modal visible={resourceKind === 'quiz'} animationType="fade" onRequestClose={goBack} supportedOrientations={['portrait', 'landscape']} statusBarTranslucent>
+        <StatusBar hidden />
+        <View style={{ flex: 1, backgroundColor: '#000' }}>
+          {resourceHtml ? (
+            <WebView
+              source={{ html: resourceHtml, baseUrl: resourceUrl }}
+              originWhitelist={['*']}
+              javaScriptEnabled
+              domStorageEnabled
+              allowsFullscreenVideo
+              allowsBackForwardNavigationGestures
+              setSupportMultipleWindows={false}
+              javaScriptCanOpenWindowsAutomatically={false}
+              mixedContentMode="compatibility"
+              startInLoadingState
+              renderLoading={() => <View style={{ flex: 1, backgroundColor: '#000', alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator color="#fff" /></View>}
+              onError={() => Alert.alert('Unable to open quiz', 'This HTML test could not be rendered. Please check the uploaded HTML file.')}
+              style={{ flex: 1, backgroundColor: '#000' }}
+            />
+          ) : <View style={{ flex: 1, backgroundColor: '#000', alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator color="#fff" /></View>}
+        </View>
+      </Modal>
     </View>
   );
 }
