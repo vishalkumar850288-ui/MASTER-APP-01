@@ -438,8 +438,8 @@ function MasterApp() {
           </View>
           <View style={[styles.formCard, { backgroundColor: c.card, borderColor: c.border }]}>
             <Text style={[styles.sectionTitle, { color: c.text }]}>Device Verification</Text>
-            <Text style={[styles.muted, { color: c.muted, marginTop: 6 }]}>Device verification is temporarily paused. You can use a valid Key for access. This option will be connected later.</Text>
-            <TouchableOpacity onPress={() => Alert.alert('Coming later', 'Device verification will be connected in a future update. For now, use Verify Key to activate access.')} style={[styles.secondaryButton, { borderColor: c.blue }]}><Text style={{ color: c.blue, fontWeight: '700' }}>Verify Device · Coming Soon</Text></TouchableOpacity>
+            <Text style={[styles.muted, { color: c.muted, marginTop: 6 }]}>MASTER automatically verifies this registered device and checks your active Key online whenever the app opens and before Saved is used. VPLINK-based verification will be connected later.</Text>
+            <TouchableOpacity onPress={() => Alert.alert('Coming later', 'VPLINK-based device verification will be connected in a future update. MASTER already checks this registered device and its active Key online.')} style={[styles.secondaryButton, { borderColor: c.blue }]}><Text style={{ color: c.blue, fontWeight: '700' }}>VPLINK Verification · Coming Soon</Text></TouchableOpacity>
           </View>
         </ScrollView>
       )}
