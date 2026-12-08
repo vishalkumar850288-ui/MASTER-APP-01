@@ -18,6 +18,7 @@ type Props = {
   credentials: InstallationCredentials | null;
   colors: { card: string; text: string; muted: string; border: string; blue: string };
   onExit: () => void;
+  onDownloadComplete?: () => void;
 };
 
 const nextLevel: Record<Level, Level | null> = {
@@ -34,7 +35,7 @@ const parentKey: Record<Level, 'batch_id' | 'subject_id' | 'chapter_id' | 'topic
   classes: 'topic_id',
 };
 
-export default function ContentBrowser({ batchId, credentials, colors, onExit }: Props) {
+export default function ContentBrowser({ batchId, credentials, colors, onExit, onDownloadComplete }: Props) {
   const [level, setLevel] = useState<Level>('subjects');
   const [parentId, setParentId] = useState(batchId);
   const [items, setItems] = useState<ContentItem[]>([]);
@@ -267,7 +268,7 @@ export default function ContentBrowser({ batchId, credentials, colors, onExit }:
       ) : selectedClass ? (
         <ScrollView contentContainerStyle={{ paddingBottom: 110 }} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrent} tintColor={colors.blue} colors={[colors.blue]} />}>
           {videoUrl ? (
-            <ClassVideoPlayer uri={videoUrl} title={selectedClass.title} colors={colors} resumeKey={selectedClass.id} nextTitle={nextClass?.title} onNext={nextClass ? playNextVideo : undefined} />
+            <ClassVideoPlayer uri={videoUrl} title={selectedClass.title} colors={colors} resumeKey={selectedClass.id} downloadId={selectedClass.id} onDownloadComplete={onDownloadComplete} nextTitle={nextClass?.title} onNext={nextClass ? playNextVideo : undefined} />
           ) : (
             <TouchableOpacity
               activeOpacity={0.85}
