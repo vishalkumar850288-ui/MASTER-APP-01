@@ -205,3 +205,24 @@ export async function getGenerateKeyUrl(): Promise<string | null> {
   const url = data?.value && typeof data.value === 'object' ? (data.value as { url?: unknown }).url : null;
   return typeof url === 'string' && /^https:\/\//i.test(url.trim()) ? url.trim() : null;
 }
+
+
+export type MasterNotification = {
+  id: string;
+  title: string;
+  body: string;
+  published_at: string;
+  created_at: string;
+};
+
+export async function loadNotifications(): Promise<MasterNotification[]> {
+  requireConfig();
+  const { data, error } = await supabase!
+    .from('notifications')
+    .select('id,title,body,published_at,created_at')
+    .eq('is_active', true)
+    .lte('published_at', new Date().toISOString())
+    .order('published_at', { ascending: false });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as MasterNotification[];
+}
