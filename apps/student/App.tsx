@@ -6,7 +6,7 @@ import {
 } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { loadHomeData, getAccessStatus, checkPlatformAccess, redeemAccessKey, getAdminPanelUrl, getGenerateKeyUrl, AccessStatus, HomeBatch, HomeCategory, HomePlatform, InstallationCredentials } from './src/lib/masterApi';
+import { loadHomeData, loadNotifications, getAccessStatus, checkPlatformAccess, redeemAccessKey, getAdminPanelUrl, getGenerateKeyUrl, AccessStatus, HomeBatch, HomeCategory, HomePlatform, InstallationCredentials, MasterNotification } from './src/lib/masterApi';
 import { ensureInstallationRegistered } from './src/lib/installation';
 import ContentBrowser from './src/ContentBrowser';
 import ClassVideoPlayer from './src/ClassVideoPlayer';
@@ -36,6 +36,10 @@ function MasterApp() {
   const [categories, setCategories] = useState<HomeCategory[]>([]);
   const [batches, setBatches] = useState<HomeBatch[]>([]);
   const [platforms, setPlatforms] = useState<HomePlatform[]>([]);
+  const [notifications, setNotifications] = useState<MasterNotification[]>([]);
+  const [notificationsLoading, setNotificationsLoading] = useState(true);
+  const [notificationsError, setNotificationsError] = useState('');
+  const [lastNotificationSeen, setLastNotificationSeen] = useState<string | null>(null);
   const [homeLoading, setHomeLoading] = useState(true);
   const [homeError, setHomeError] = useState('');
   const [installation, setInstallation] = useState<InstallationCredentials | null>(null);
@@ -116,6 +120,40 @@ function MasterApp() {
   }, []);
   useEffect(() => {
     let active = true;
+    AsyncStorage.getItem('master.notifications.last-seen.v1').then(value => {
+      if (active && value) setLastNotificationSeen(value);
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      try {
+        const items = await loadNotifications();
+        if (active) {
+          setNotifications(items);
+          setNotificationsError('');
+          if (tab === 'Notifications') {
+            const seenAt = items[0]?.published_at ?? new Date().toISOString();
+            setLastNotificationSeen(seenAt);
+            void AsyncStorage.setItem('master.notifications.last-seen.v1', seenAt);
+          }
+        }
+      } catch (error) {
+        if (active) setNotificationsError(error instanceof Error ? error.message : 'Could not load notifications.');
+      } finally {
+        if (active) setNotificationsLoading(false);
+      }
+    };
+    void load();
+    const timer = setInterval(() => { void load(); }, 30000);
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') void load();
+    });
+    return () => { active = false; clearInterval(timer); subscription.remove(); };
+  }, [tab]);
+  useEffect(() => {
+    let active = true;
     loadHomeData().then(data => {
       if (active) { setCategories(data.categories); setBatches(data.batches); setPlatforms(data.platforms); setHomeError(''); }
     }).catch(error => {
@@ -152,10 +190,44 @@ function MasterApp() {
     try {
       const data = await loadHomeData();
       setCategories(data.categories); setBatches(data.batches); setPlatforms(data.platforms); setHomeError('');
+      try {
+        const items = await loadNotifications();
+        setNotifications(items);
+        setNotificationsError('');
+        if (tab === 'Notifications') {
+          const seenAt = items[0]?.published_at ?? new Date().toISOString();
+          setLastNotificationSeen(seenAt);
+          await AsyncStorage.setItem('master.notifications.last-seen.v1', seenAt);
+        }
+      } catch (error) {
+        setNotificationsError(error instanceof Error ? error.message : 'Could not load notifications.');
+      }
       if (installation) setAccessStatus(await getAccessStatus(installation));
     } catch (error) { Alert.alert('Refresh failed', error instanceof Error ? error.message : 'Please try again.'); }
     finally { setRefreshing(false); }
   };
+
+  const openNotifications = async () => {
+    setSelected(null);
+    setTab('Notifications');
+    setNotificationsLoading(true);
+    try {
+      const items = await loadNotifications();
+      setNotifications(items);
+      setNotificationsError('');
+      const seenAt = items[0]?.published_at ?? new Date().toISOString();
+      setLastNotificationSeen(seenAt);
+      await AsyncStorage.setItem('master.notifications.last-seen.v1', seenAt);
+    } catch (error) {
+      setNotificationsError(error instanceof Error ? error.message : 'Could not load notifications.');
+    } finally {
+      setNotificationsLoading(false);
+    }
+  };
+
+  const hasUnreadNotifications = notifications.some(item =>
+    !lastNotificationSeen || new Date(item.published_at).getTime() > new Date(lastNotificationSeen).getTime()
+  );
 
   const verifyAccessKey = async () => {
     if (!installation) { Alert.alert('Please wait', 'Secure device setup is still starting.'); return; }
@@ -311,7 +383,10 @@ function MasterApp() {
         <Text style={[styles.brand, { color: c.text }]}>MASTER</Text>
         <View style={{ flex: 1 }} />
         <TouchableOpacity onPress={() => setSearch(v => v ? '' : ' ')} style={styles.headerIcon}><Text style={[styles.headerIconText, { color: c.text }]}>⌕</Text></TouchableOpacity>
-        <TouchableOpacity onPress={() => setTab('Notifications')} style={styles.headerIcon}><Text style={[styles.headerIconText, { color: c.text }]}>♧</Text></TouchableOpacity>
+        <TouchableOpacity onPress={() => { void openNotifications(); }} style={styles.headerIcon} accessibilityLabel={hasUnreadNotifications ? 'Notifications, new items' : 'Notifications'}>
+          <Text style={[styles.headerIconText, { color: c.text }]}>♧</Text>
+          {hasUnreadNotifications ? <View style={styles.notificationDot} /> : null}
+        </TouchableOpacity>
         <TouchableOpacity onPress={() => setMenuOpen(v => !v)} style={styles.headerIcon}><Text style={[styles.headerIconText, { color: c.text }]}>☰</Text></TouchableOpacity>
       </View> : null}
 
@@ -332,7 +407,7 @@ function MasterApp() {
                 { text: 'Cancel', style: 'cancel' },
               ]);
               if (label === 'Share App') { try { await Share.share({ message: 'Learn with MASTER. Open the MASTER app to explore batches, platforms and classes.' }); } catch (error) { Alert.alert('Share failed', error instanceof Error ? error.message : 'Please try again.'); } }
-              if (label === 'Notifications') setTab('Notifications');
+              if (label === 'Notifications') void openNotifications();
               if (label === 'About MASTER') Alert.alert('About MASTER', 'MASTER • Learn with clarity');
             }} style={styles.menuRow}>
               <Text style={{ color: c.text, fontSize: 14 }}>{label}</Text><Text style={{ color: c.muted }}>›</Text>
@@ -379,11 +454,31 @@ function MasterApp() {
       ) : tab === 'Notifications' ? (
         <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: windowWidth < 360 ? 12 : 18 }]} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshAll} tintColor={c.blue} colors={[c.blue]} />}>
           <Text style={[styles.pageTitle, { color: c.text }]}>Notifications</Text>
-          <View style={[styles.formCard, { backgroundColor: c.card, borderColor: c.border, alignItems: 'center', paddingVertical: 30 }]}>
-            <Text style={{ fontSize: 32, color: c.muted }}>♧</Text>
-            <Text style={[styles.tileTitle, { color: c.text, marginTop: 10 }]}>No notifications yet</Text>
-            <Text style={[styles.muted, { color: c.muted, textAlign: 'center', marginTop: 5 }]}>MASTER updates and announcements will appear here.</Text>
-          </View>
+          {notificationsLoading && notifications.length === 0 ? <Text style={[styles.empty, { color: c.muted }]}>Loading notifications…</Text> : null}
+          {!!notificationsError && notifications.length === 0 ? (
+            <View style={[styles.formCard, { backgroundColor: c.card, borderColor: c.border }]}>
+              <Text style={[styles.tileTitle, { color: c.text }]}>Could not load notifications</Text>
+              <Text style={[styles.muted, { color: c.muted, marginTop: 6 }]}>{notificationsError}</Text>
+              <TouchableOpacity onPress={() => void openNotifications()} style={[styles.secondaryButton, { borderColor: c.blue }]}><Text style={{ color: c.blue, fontWeight: '800' }}>Try again</Text></TouchableOpacity>
+            </View>
+          ) : null}
+          {!notificationsLoading && !notificationsError && notifications.length === 0 ? (
+            <View style={[styles.formCard, { backgroundColor: c.card, borderColor: c.border, alignItems: 'center', paddingVertical: 30 }]}>
+              <Text style={{ fontSize: 32, color: c.muted }}>♧</Text>
+              <Text style={[styles.tileTitle, { color: c.text, marginTop: 10 }]}>No notifications yet</Text>
+              <Text style={[styles.muted, { color: c.muted, textAlign: 'center', marginTop: 5 }]}>MASTER updates and announcements will appear here.</Text>
+            </View>
+          ) : null}
+          {notifications.map(item => (
+            <View key={item.id} style={[styles.formCard, { backgroundColor: c.card, borderColor: c.border, marginTop: 12 }]}>
+              <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
+                <Text style={[styles.tileTitle, { color: c.text, flex: 1 }]}>{item.title}</Text>
+                <Text style={{ color: c.blue, fontSize: 9, fontWeight: '900', letterSpacing: 0.5 }}>MASTER</Text>
+              </View>
+              <Text style={[styles.muted, { color: c.text, fontSize: 13, lineHeight: 20, marginTop: 9 }]}>{item.body}</Text>
+              <Text style={{ color: c.muted, fontSize: 10, marginTop: 12 }}>{new Date(item.published_at).toLocaleString()}</Text>
+            </View>
+          ))}
         </ScrollView>
       ) : tab === 'Saved' && hasSavedAccess ? (
         <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: windowWidth < 360 ? 12 : 18 }]}>
@@ -510,8 +605,9 @@ const styles = StyleSheet.create({
   header: { minHeight: 58, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth },
   logoImage: { width: 38, height: 38, borderRadius: 9 },
   brand: { fontSize: 16, fontWeight: '900', letterSpacing: 1.4, marginLeft: 10 },
-  headerIcon: { width: 34, height: 40, alignItems: 'center', justifyContent: 'center' },
+  headerIcon: { width: 34, height: 40, alignItems: 'center', justifyContent: 'center', position: 'relative' },
   headerIconText: { fontSize: 23 },
+  notificationDot: { position: 'absolute', top: 6, right: 3, width: 9, height: 9, borderRadius: 5, backgroundColor: '#EF4444', borderWidth: 1.5, borderColor: '#FFFFFF' },
   menuBackdrop: { flex: 1, backgroundColor: '#00000035', alignItems: 'flex-end', paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight ?? 24) + 62 : 70, paddingRight: 14 },
   menu: { width: 245, borderWidth: 1, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 7, elevation: 18 },
   menuRow: { minHeight: 43, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#71809630' },
