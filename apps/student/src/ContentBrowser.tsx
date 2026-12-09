@@ -35,6 +35,11 @@ const parentKey: Record<Level, 'batch_id' | 'subject_id' | 'chapter_id' | 'topic
   classes: 'topic_id',
 };
 
+function sortContentItems(items: ContentItem[], byVideoOrder = false) {
+  if (!byVideoOrder) return items;
+  return [...items].sort((a, b) => Number(a.series_no ?? 0) - Number(b.series_no ?? 0));
+}
+
 export default function ContentBrowser({ batchId, credentials, colors, onExit, onDownloadComplete }: Props) {
   const [level, setLevel] = useState<Level>('subjects');
   const [parentId, setParentId] = useState(batchId);
@@ -63,7 +68,7 @@ export default function ContentBrowser({ batchId, credentials, colors, onExit, o
       } else {
         const parent = { [parentKey[level]]: parentId } as { batch_id?: string; subject_id?: string; chapter_id?: string; topic_id?: string };
         const result = await loadProtectedContent(credentials, batchId, level, { batch_id: batchId, ...parent });
-        setItems(result.items ?? []);
+        setItems(sortContentItems(result.items ?? [], level === 'classes'));
       }
       setError('');
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not refresh content.'); }
@@ -116,7 +121,7 @@ export default function ContentBrowser({ batchId, credentials, colors, onExit, o
       setHistory(old => [...old, { title: level[0].toUpperCase() + level.slice(1), level, parentId, items }]);
       setLevel(target);
       setParentId(item.id);
-      setItems(result.items ?? []);
+      setItems(sortContentItems(result.items ?? [], target === 'classes'));
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Could not load content.');
     } finally {
