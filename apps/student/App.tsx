@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   Alert, AppState, BackHandler, ScrollView, RefreshControl, StatusBar, StyleSheet, Text, TextInput, Image, useWindowDimensions,
-  TouchableOpacity, View, useColorScheme, Platform, Linking, Modal, Share,
+  TouchableOpacity, View, Platform, Linking, Modal, Share,
 } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -18,9 +18,19 @@ type Theme = 'light' | 'dark';
 type Tile = { id: string; title: string; subtitle: string; kind: 'batch' | 'platform'; tag?: string; categoryId?: string | null };
 
 function MasterApp() {
-  const systemTheme = useColorScheme();
-  const [themeOverride, setThemeOverride] = useState<Theme | null>(null);
-  const theme = themeOverride ?? (systemTheme === 'dark' ? 'dark' : 'light');
+  const [themeOverride, setThemeOverride] = useState<Theme>('light');
+  const [themeReady, setThemeReady] = useState(false);
+  const theme = themeOverride;
+  useEffect(() => {
+    let active = true;
+    AsyncStorage.getItem('master.theme.v1').then(value => {
+      if (active && (value === 'light' || value === 'dark')) setThemeOverride(value);
+    }).catch(() => undefined).finally(() => { if (active) setThemeReady(true); });
+    return () => { active = false; };
+  }, []);
+  useEffect(() => {
+    if (themeReady) AsyncStorage.setItem('master.theme.v1', themeOverride).catch(() => undefined);
+  }, [themeOverride, themeReady]);
   const { width: windowWidth } = useWindowDimensions();
   const platformWebViewRef = useRef<WebView>(null);
   const [platformCanGoBack, setPlatformCanGoBack] = useState(false);
@@ -384,7 +394,7 @@ function MasterApp() {
         <View style={{ flex: 1 }} />
         <TouchableOpacity onPress={() => setSearch(v => v ? '' : ' ')} style={styles.headerIcon}><Text style={[styles.headerIconText, { color: c.text }]}>⌕</Text></TouchableOpacity>
         <TouchableOpacity onPress={() => { void openNotifications(); }} style={styles.headerIcon} accessibilityLabel={hasUnreadNotifications ? 'Notifications, new items' : 'Notifications'}>
-          <Text style={[styles.headerIconText, { color: c.text }]}>♧</Text>
+          <Text style={[styles.headerIconText, { color: c.text, fontSize: 19 }]}>🔔</Text>
           {hasUnreadNotifications ? <View style={styles.notificationDot} /> : null}
         </TouchableOpacity>
         <TouchableOpacity onPress={() => setMenuOpen(v => !v)} style={styles.headerIcon}><Text style={[styles.headerIconText, { color: c.text }]}>☰</Text></TouchableOpacity>
@@ -464,7 +474,7 @@ function MasterApp() {
           ) : null}
           {!notificationsLoading && !notificationsError && notifications.length === 0 ? (
             <View style={[styles.formCard, { backgroundColor: c.card, borderColor: c.border, alignItems: 'center', paddingVertical: 30 }]}>
-              <Text style={{ fontSize: 32, color: c.muted }}>♧</Text>
+              <Text style={{ fontSize: 32, color: c.muted }}>🔔</Text>
               <Text style={[styles.tileTitle, { color: c.text, marginTop: 10 }]}>No notifications yet</Text>
               <Text style={[styles.muted, { color: c.muted, textAlign: 'center', marginTop: 5 }]}>MASTER updates and announcements will appear here.</Text>
             </View>
@@ -559,7 +569,7 @@ function MasterApp() {
           </View> : null}
           {selected.kind === 'batch' ? (
             <View style={{flex:1,minHeight:0}}>
-              <ContentBrowser batchId={selected.id} credentials={installation} colors={c} onExit={() => setSelected(null)} onDownloadComplete={() => { listOfflineVideos().then(setOfflineVideos).catch(() => undefined); }} />
+              <ContentBrowser batchId={selected.id} htmlBatch={Boolean(batches.find(item => item.id === selected.id)?.html_enabled)} credentials={installation} colors={c} onExit={() => setSelected(null)} onDownloadComplete={() => { listOfflineVideos().then(setOfflineVideos).catch(() => undefined); }} />
             </View>
           ) : selected.kind === 'platform' ? (() => {
             const platform = platforms.find(item => item.id === selected.id);
@@ -652,8 +662,8 @@ const styles = StyleSheet.create({
   primaryButtonText: { color: '#FFFFFF', fontWeight: '800', fontSize: 13 },
   generateButton: { alignItems: 'center', padding: 13 },
   secondaryButton: { height: 44, borderRadius: 13, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginTop: 14 },
-  bottomWrap: { position: 'absolute', bottom: 0, left: 0, right: 0, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 6 },
-  bottomCapsule: { minHeight: 55, borderRadius: 30, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingHorizontal: 5, elevation: 7 },
+  bottomWrap: { position: 'absolute', bottom: 12, left: 16, right: 16, paddingHorizontal: 0, paddingTop: 0, paddingBottom: 0 },
+  bottomCapsule: { minHeight: 58, borderRadius: 30, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingHorizontal: 5, elevation: 10, shadowColor: '#000000', shadowOpacity: 0.16, shadowRadius: 14, shadowOffset: { width: 0, height: 5 } },
   navItem: { flex: 1, minWidth: 0, height: 43, borderRadius: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
   detailOverlay: { ...StyleSheet.absoluteFillObject, zIndex: 30, padding: 14, paddingTop: 12 },
   detailTopBar: { minHeight: 42, flexDirection: 'row', alignItems: 'center' },
