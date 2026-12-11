@@ -64,6 +64,7 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
   const [htmlUrl, setHtmlUrl] = useState('');
   const [htmlLoading, setHtmlLoading] = useState(false);
   const [htmlVideoUrl, setHtmlVideoUrl] = useState('');
+  const [htmlVideoCandidate, setHtmlVideoCandidate] = useState('');
   const [htmlVideoTitle, setHtmlVideoTitle] = useState('');
 
   const refreshCurrent = async () => {
@@ -284,12 +285,12 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
                 try {
                   const message = JSON.parse(event.nativeEvent.data);
                   if (message?.type === 'MASTER_VIDEO_SOURCE' && typeof message.url === 'string' && /^https?:\\/\\//i.test(message.url)) {
-                    setHtmlVideoUrl(message.url);
+                    setHtmlVideoCandidate(message.url);
                     setHtmlVideoTitle(typeof message.title === 'string' ? message.title : 'HTML Batch Video');
                   }
                 } catch { /* Ignore unrelated page messages. */ }
               }} onError={() => setError('This HTML batch could not be opened.')} style={{ flex: 1, backgroundColor: '#000' }} />
-              {!!htmlVideoUrl ? <TouchableOpacity onPress={() => undefined} style={{ position: 'absolute', right: 12, bottom: 14, paddingHorizontal: 14, paddingVertical: 11, borderRadius: 22, backgroundColor: colors.blue }}><Text style={{ color: '#fff', fontWeight: '900' }}>Open video in MASTER Player</Text></TouchableOpacity> : null}
+              {!!htmlVideoCandidate ? <TouchableOpacity onPress={() => setHtmlVideoUrl(htmlVideoCandidate)} style={{ position: 'absolute', right: 12, bottom: 14, paddingHorizontal: 14, paddingVertical: 11, borderRadius: 22, backgroundColor: colors.blue }}><Text style={{ color: '#fff', fontWeight: '900' }}>Open video in MASTER Player</Text></TouchableOpacity> : null}
             </View>
           ) : (
             <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card }}>
