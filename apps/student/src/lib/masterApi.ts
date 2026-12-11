@@ -32,6 +32,7 @@ export type HomeBatch = {
   description: string | null;
   is_featured: boolean;
   sort_order: number;
+  html_enabled: boolean;
 };
 
 export type HomePlatform = {
@@ -61,7 +62,7 @@ function requireConfig() {
 }
 
 async function edge<T>(
-  functionName: 'master-access' | 'master-content',
+  functionName: 'master-access' | 'master-content' | 'master-html',
   payload: Record<string, unknown>,
 ): Promise<T> {
   requireConfig();
@@ -89,7 +90,7 @@ export async function loadHomeData() {
       .is('deleted_at', null)
       .order('sort_order'),
     supabase!.from('batches')
-      .select('id,category_id,title,banner_url,description,is_featured,sort_order')
+      .select('id,category_id,title,banner_url,description,is_featured,sort_order,html_enabled')
       .eq('is_active', true)
       .is('deleted_at', null)
       .or(`publish_at.is.null,publish_at.lte.${new Date().toISOString()}`)
@@ -225,4 +226,16 @@ export async function loadNotifications(): Promise<MasterNotification[]> {
     .order('published_at', { ascending: false });
   if (error) throw new Error(error.message);
   return (data ?? []) as MasterNotification[];
+}
+
+
+export async function loadHtmlBatch(credentials: InstallationCredentials, batchId: string): Promise<string> {
+  const result = await edge<{ ok: boolean; url?: string; error?: string }>('master-html', {
+    action: 'load_html_batch',
+    install_id: credentials.installId,
+    install_token: credentials.installToken,
+    batch_id: batchId,
+  });
+  if (!result.url) throw new Error(result.error || 'HTML batch is not available.');
+  return result.url;
 }
