@@ -7,6 +7,7 @@ import {
   ContentItem,
   loadProtectedContent,
   refreshProtectedMedia,
+  loadHtmlBatch,
 } from './lib/masterApi';
 
 type Level = 'subjects' | 'chapters' | 'topics' | 'classes';
@@ -15,6 +16,7 @@ type ClassResources = { pdfs: ContentItem[]; quizzes: ContentItem[] };
 
 type Props = {
   batchId: string;
+  htmlBatch?: boolean;
   credentials: InstallationCredentials | null;
   colors: { card: string; text: string; muted: string; border: string; blue: string };
   onExit: () => void;
@@ -40,7 +42,9 @@ function sortContentItems(items: ContentItem[], byVideoOrder = false) {
   return [...items].sort((a, b) => Number(a.series_no ?? 0) - Number(b.series_no ?? 0));
 }
 
-export default function ContentBrowser({ batchId, credentials, colors, onExit, onDownloadComplete }: Props) {
+const HTML_VIDEO_CAPTURE_SCRIPT = `(function(){if(window.__masterVideoCaptureInstalled)return true;window.__masterVideoCaptureInstalled=true;const send=(url,title)=>{try{if(!url||!/^https?:/i.test(url))return;window.ReactNativeWebView.postMessage(JSON.stringify({type:'MASTER_VIDEO_SOURCE',url:url,title:title||document.title||'HTML Batch Video'}));}catch(e){}};const scan=()=>{document.querySelectorAll('video').forEach(v=>{if(!v.dataset.masterCapture){v.dataset.masterCapture='1';v.addEventListener('play',()=>{const src=v.currentSrc||v.src||(v.querySelector('source')||{}).src;if(src){v.pause();send(src,v.getAttribute('title')||v.getAttribute('aria-label')||document.title);}},true);}const src=v.currentSrc||v.src||(v.querySelector('source')||{}).src;if(src)send(src,v.getAttribute('title')||document.title);});};document.addEventListener('click',e=>{const a=e.target&&e.target.closest?e.target.closest('a[href]'):null;if(a&&/\\.(mp4|m4v|mov|webm|m3u8)(?:$|[?#])/i.test(a.href)){e.preventDefault();send(a.href,a.textContent||document.title);}},true);new MutationObserver(scan).observe(document.documentElement,{childList:true,subtree:true,attributes:true});scan();setInterval(scan,1500);return true;})();`;
+
+export default function ContentBrowser({ batchId, htmlBatch = false, credentials, colors, onExit, onDownloadComplete }: Props) {
   const [level, setLevel] = useState<Level>('subjects');
   const [parentId, setParentId] = useState(batchId);
   const [items, setItems] = useState<ContentItem[]>([]);
@@ -57,6 +61,10 @@ export default function ContentBrowser({ batchId, credentials, colors, onExit, o
   const [resourceKind, setResourceKind] = useState<'pdf' | 'quiz' | null>(null);
   const [error, setError] = useState('');
   const [refreshing, setRefreshing] = useState(false);
+  const [htmlUrl, setHtmlUrl] = useState('');
+  const [htmlLoading, setHtmlLoading] = useState(false);
+  const [htmlVideoUrl, setHtmlVideoUrl] = useState('');
+  const [htmlVideoTitle, setHtmlVideoTitle] = useState('');
 
   const refreshCurrent = async () => {
     if (!credentials) return;
@@ -83,12 +91,19 @@ export default function ContentBrowser({ batchId, credentials, colors, onExit, o
     let active = true;
     setLoading(true);
     setError('');
+    if (htmlBatch) {
+      setHtmlLoading(true);
+      loadHtmlBatch(credentials, batchId).then(url => { if (active) setHtmlUrl(url); })
+        .catch(reason => { if (active) setError(reason instanceof Error ? reason.message : 'Could not load HTML batch.'); })
+        .finally(() => { if (active) { setHtmlLoading(false); setLoading(false); } });
+      return () => { active = false; };
+    }
     loadProtectedContent(credentials, batchId, 'subjects', { batch_id: batchId })
       .then(result => { if (active) setItems(result.items ?? []); })
       .catch(reason => { if (active) setError(reason instanceof Error ? reason.message : 'Could not load subjects.'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [batchId, credentials]);
+  }, [batchId, credentials, htmlBatch]);
 
   const openItem = async (item: ContentItem) => {
     if (!credentials) return;
@@ -251,7 +266,40 @@ export default function ContentBrowser({ batchId, credentials, colors, onExit, o
         </View>
       ) : null}
 
-      {resourceKind === 'pdf' ? (
+      {htmlBatch ? (
+        <View style={{ flex: 1, minHeight: 0, borderRadius: 14, overflow: 'hidden', backgroundColor: '#000' }}>
+          {htmlVideoUrl ? (
+            <View style={{ flex: 1, minHeight: 0 }}>
+              <View style={{ minHeight: 46, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card }}>
+                <TouchableOpacity onPress={() => setHtmlVideoUrl('')} style={{ paddingVertical: 8, paddingRight: 14 }}><Text style={{ color: colors.blue, fontWeight: '900' }}>‹ HTML</Text></TouchableOpacity>
+                <Text numberOfLines={1} style={{ color: colors.text, fontWeight: '800', flex: 1 }}>{htmlVideoTitle || 'HTML Batch Video'}</Text>
+              </View>
+              <ScrollView contentContainerStyle={{ padding: 10, paddingBottom: 40 }}>
+                <ClassVideoPlayer uri={htmlVideoUrl} title={htmlVideoTitle || 'HTML Batch Video'} colors={colors} resumeKey={batchId + ':html:' + htmlVideoUrl} downloadId={batchId + '-html-' + htmlVideoUrl} onDownloadComplete={onDownloadComplete} />
+              </ScrollView>
+            </View>
+          ) : htmlUrl ? (
+            <View style={{ flex: 1, minHeight: 0 }}>
+              <WebView source={{ uri: htmlUrl }} originWhitelist={['https://*','http://*']} javaScriptEnabled domStorageEnabled allowsFullscreenVideo allowsBackForwardNavigationGestures setSupportMultipleWindows={false} injectedJavaScript={HTML_VIDEO_CAPTURE_SCRIPT} injectedJavaScriptForMainFrameOnly={false} onMessage={event => {
+                try {
+                  const message = JSON.parse(event.nativeEvent.data);
+                  if (message?.type === 'MASTER_VIDEO_SOURCE' && typeof message.url === 'string' && /^https?:\\/\\//i.test(message.url)) {
+                    setHtmlVideoUrl(message.url);
+                    setHtmlVideoTitle(typeof message.title === 'string' ? message.title : 'HTML Batch Video');
+                  }
+                } catch { /* Ignore unrelated page messages. */ }
+              }} onError={() => setError('This HTML batch could not be opened.')} style={{ flex: 1, backgroundColor: '#000' }} />
+              {!!htmlVideoUrl ? <TouchableOpacity onPress={() => undefined} style={{ position: 'absolute', right: 12, bottom: 14, paddingHorizontal: 14, paddingVertical: 11, borderRadius: 22, backgroundColor: colors.blue }}><Text style={{ color: '#fff', fontWeight: '900' }}>Open video in MASTER Player</Text></TouchableOpacity> : null}
+            </View>
+          ) : (
+            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card }}>
+              <ActivityIndicator color={colors.blue} />
+              <Text style={{ color: colors.muted, marginTop: 10 }}>{htmlLoading ? 'Loading HTML batch…' : error || 'Preparing HTML batch…'}</Text>
+              {!!error ? <TouchableOpacity onPress={() => { setError(''); setHtmlLoading(true); if (credentials) loadHtmlBatch(credentials, batchId).then(setHtmlUrl).catch(e => setError(e.message)).finally(() => setHtmlLoading(false)); }} style={{ marginTop: 12 }}><Text style={{ color: colors.blue, fontWeight: '800' }}>Retry</Text></TouchableOpacity> : null}
+            </View>
+          )}
+        </View>
+      ) : resourceKind === 'pdf' ? (
         <View style={{ flex: 1, minHeight: 360, borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card }}>
           <View style={{ minHeight: 48, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: colors.border }}>
             <Text numberOfLines={1} style={{ color: colors.text, fontWeight: '800', flex: 1 }}>PDF Notes · {resourceTitle}</Text>
