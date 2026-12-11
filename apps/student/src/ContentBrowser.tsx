@@ -284,7 +284,7 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
               <WebView source={{ uri: htmlUrl }} originWhitelist={['https://*','http://*']} javaScriptEnabled domStorageEnabled allowsFullscreenVideo allowsBackForwardNavigationGestures setSupportMultipleWindows={false} injectedJavaScript={HTML_VIDEO_CAPTURE_SCRIPT} injectedJavaScriptForMainFrameOnly={false} onMessage={event => {
                 try {
                   const message = JSON.parse(event.nativeEvent.data);
-                  if (message?.type === 'MASTER_VIDEO_SOURCE' && typeof message.url === 'string' && /^https?:\\/\\//i.test(message.url)) {
+                  if (message?.type === 'MASTER_VIDEO_SOURCE' && typeof message.url === 'string' && /^https?:\/\//i.test(message.url)) {
                     setHtmlVideoCandidate(message.url);
                     setHtmlVideoTitle(typeof message.title === 'string' ? message.title : 'HTML Batch Video');
                   }
