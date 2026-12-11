@@ -22,7 +22,7 @@ Deno.serve(async(req:Request)=>{
   const action=body?.action;
   const contentColumns:Record<string,string[]> = {
    platforms:["name","is_active","platform_type","web_url","is_free","banner_url","sort_order","deleted_at","created_at","updated_at"],
-   batches:["platform_id","category_id","title","banner_url","description","is_featured","is_active","sort_order","publish_at","deleted_at","created_at","updated_at"],
+   batches:["platform_id","category_id","title","banner_url","description","is_featured","is_active","sort_order","publish_at","html_enabled","html_storage_path","deleted_at","created_at","updated_at"],
    subjects:["platform_id","batch_id","title","is_active","sort_order","deleted_at","updated_at"],
    chapters:["platform_id","subject_id","title","is_active","sort_order","deleted_at","updated_at"],
    topics:["platform_id","chapter_id","title","is_active","sort_order","deleted_at","updated_at"],
