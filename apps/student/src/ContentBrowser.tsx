@@ -62,6 +62,7 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
   const [error, setError] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const [htmlUrl, setHtmlUrl] = useState('');
+  const [htmlMarkup, setHtmlMarkup] = useState('');
   const [htmlLoading, setHtmlLoading] = useState(false);
   const [htmlVideoUrl, setHtmlVideoUrl] = useState('');
   const [htmlVideoCandidate, setHtmlVideoCandidate] = useState('');
@@ -92,10 +93,17 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
     let active = true;
     setLoading(true);
     setError('');
-    setHtmlUrl(''); setHtmlVideoUrl(''); setHtmlVideoCandidate(''); setHtmlVideoTitle('');
+    setHtmlUrl(''); setHtmlMarkup(''); setHtmlVideoUrl(''); setHtmlVideoCandidate(''); setHtmlVideoTitle('');
     if (htmlBatch) {
       setHtmlLoading(true);
-      loadHtmlBatch(credentials, batchId).then(url => { if (active) setHtmlUrl(url); })
+      loadHtmlBatch(credentials, batchId)
+        .then(async url => {
+          const response = await fetch(url);
+          if (!response.ok) throw new Error(`HTML batch could not be loaded (HTTP ${response.status}).`);
+          const markup = await response.text();
+          if (!markup.trim()) throw new Error('This HTML batch is empty.');
+          if (active) { setHtmlUrl(url); setHtmlMarkup(markup); }
+        })
         .catch(reason => { if (active) setError(reason instanceof Error ? reason.message : 'Could not load HTML batch.'); })
         .finally(() => { if (active) { setHtmlLoading(false); setLoading(false); } });
       return () => { active = false; };
@@ -253,14 +261,14 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
 
   return (
     <View style={{ flex: 1, minHeight: 0 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
+      {!htmlBatch ? <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
         {history.length > 0 || selectedClass ? (
           <TouchableOpacity onPress={goBack} style={{ paddingRight: 14, paddingVertical: 8 }}>
             <Text style={{ color: colors.blue, fontWeight: '800' }}>‹ Back</Text>
           </TouchableOpacity>
         ) : null}
         <Text numberOfLines={1} style={{ color: colors.text, fontSize: 17, fontWeight: '900', flex: 1 }}>{heading}</Text>
-      </View>
+      </View> : null}
 
       {loading && !htmlBatch ? <ActivityIndicator color={colors.blue} style={{ marginVertical: 25 }} /> : null}
       {!!error && !htmlBatch ? (
@@ -281,9 +289,9 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
                 <ClassVideoPlayer uri={htmlVideoUrl} title={htmlVideoTitle || 'HTML Batch Video'} colors={colors} resumeKey={batchId + ':html:' + htmlVideoUrl} downloadId={batchId + '-html-' + htmlVideoUrl} onDownloadComplete={onDownloadComplete} />
               </ScrollView>
             </View>
-          ) : htmlUrl ? (
+          ) : htmlMarkup ? (
             <View style={{ flex: 1, minHeight: 0 }}>
-              <WebView source={{ uri: htmlUrl }} originWhitelist={['https://*','http://*']} javaScriptEnabled domStorageEnabled allowsFullscreenVideo allowsBackForwardNavigationGestures setSupportMultipleWindows={false} injectedJavaScript={HTML_VIDEO_CAPTURE_SCRIPT} injectedJavaScriptForMainFrameOnly={false} onMessage={event => {
+              <WebView source={{ html: htmlMarkup, baseUrl: htmlUrl }} originWhitelist={['https://*','http://*','file://*','data:*']} javaScriptEnabled domStorageEnabled allowsFullscreenVideo allowsBackForwardNavigationGestures setSupportMultipleWindows={false} injectedJavaScript={HTML_VIDEO_CAPTURE_SCRIPT} injectedJavaScriptForMainFrameOnly={false} onMessage={event => {
                 try {
                   const message = JSON.parse(event.nativeEvent.data);
                   if (message?.type === 'MASTER_VIDEO_SOURCE' && typeof message.url === 'string' && /^https?:\/\//i.test(message.url)) {
@@ -298,7 +306,7 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
             <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card }}>
               {htmlLoading || !error ? <ActivityIndicator color={colors.blue} /> : null}
               <Text style={{ color: error ? '#D65A5A' : colors.muted, marginTop: 10 }}>{htmlLoading ? 'Loading HTML batch…' : error || 'Preparing HTML batch…'}</Text>
-              {!!error ? <TouchableOpacity onPress={() => { setError(''); setHtmlLoading(true); if (credentials) loadHtmlBatch(credentials, batchId).then(setHtmlUrl).catch(e => setError(e.message)).finally(() => setHtmlLoading(false)); }} style={{ marginTop: 12 }}><Text style={{ color: colors.blue, fontWeight: '800' }}>Retry</Text></TouchableOpacity> : null}
+              {!!error ? <TouchableOpacity onPress={() => { setError(''); setHtmlLoading(true); if (credentials) loadHtmlBatch(credentials, batchId).then(async url => { const response = await fetch(url); if (!response.ok) throw new Error(`HTML batch could not be loaded (HTTP ${response.status}).`); const markup = await response.text(); if (!markup.trim()) throw new Error('This HTML batch is empty.'); setHtmlUrl(url); setHtmlMarkup(markup); }).catch(e => setError(e.message)).finally(() => setHtmlLoading(false)); }} style={{ marginTop: 12 }}><Text style={{ color: colors.blue, fontWeight: '800' }}>Retry</Text></TouchableOpacity> : null}
             </View>
           )}
         </View>
