@@ -262,8 +262,8 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
         <Text numberOfLines={1} style={{ color: colors.text, fontSize: 17, fontWeight: '900', flex: 1 }}>{heading}</Text>
       </View>
 
-      {loading ? <ActivityIndicator color={colors.blue} style={{ marginVertical: 25 }} /> : null}
-      {!!error ? (
+      {loading && !htmlBatch ? <ActivityIndicator color={colors.blue} style={{ marginVertical: 25 }} /> : null}
+      {!!error && !htmlBatch ? (
         <View style={{ borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, borderRadius: 14, padding: 14 }}>
           <Text style={{ color: colors.muted, fontSize: 12 }}>{error}</Text>
         </View>
@@ -296,8 +296,8 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
             </View>
           ) : (
             <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card }}>
-              <ActivityIndicator color={colors.blue} />
-              <Text style={{ color: colors.muted, marginTop: 10 }}>{htmlLoading ? 'Loading HTML batch…' : error || 'Preparing HTML batch…'}</Text>
+              {htmlLoading || !error ? <ActivityIndicator color={colors.blue} /> : null}
+              <Text style={{ color: error ? '#D65A5A' : colors.muted, marginTop: 10 }}>{htmlLoading ? 'Loading HTML batch…' : error || 'Preparing HTML batch…'}</Text>
               {!!error ? <TouchableOpacity onPress={() => { setError(''); setHtmlLoading(true); if (credentials) loadHtmlBatch(credentials, batchId).then(setHtmlUrl).catch(e => setError(e.message)).finally(() => setHtmlLoading(false)); }} style={{ marginTop: 12 }}><Text style={{ color: colors.blue, fontWeight: '800' }}>Retry</Text></TouchableOpacity> : null}
             </View>
           )}
