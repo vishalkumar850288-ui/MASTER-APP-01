@@ -1,0 +1,20 @@
+{
+  "id": "/",
+  "name": "MASTER Admin Panel",
+  "short_name": "MASTER Admin",
+  "description": "MASTER secure administration dashboard",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b1730",
+  "theme_color": "#0b1730",
+  "icons": [
+    {
+      "src": "/master-logo.jpg",
+      "sizes": "256x256",
+      "type": "image/jpeg",
+      "purpose": "any"
+    }
+  ]
+}
