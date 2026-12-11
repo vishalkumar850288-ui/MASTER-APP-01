@@ -4,7 +4,7 @@ type Row=Record<string,any>;
 type Kind="categories"|"batches"|"platforms"|"notifications";
 const cfg:Record<Kind,{table:string;title:string}>={categories:{table:"categories",title:"Categories"},batches:{table:"batches",title:"Batches"},platforms:{table:"platforms",title:"Platforms"},notifications:{table:"notifications",title:"Notifications"}};
 export default function RecordManager({kind}:{kind:Kind}){
- const [rows,setRows]=useState<Row[]>([]),[form,setForm]=useState<Row>({}),[editing,setEditing]=useState<Row|null>(null),[query,setQuery]=useState(""),[busy,setBusy]=useState(false),[uploading,setUploading]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
+ const [rows,setRows]=useState<Row[]>([]),[form,setForm]=useState<Row>({}),[editing,setEditing]=useState<Row|null>(null),[query,setQuery]=useState(""),[busy,setBusy]=useState(false),[uploading,setUploading]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState(""),[showHtmlPreview,setShowHtmlPreview]=useState(false);
  async function load(){if(!supabase)return;setBusy(true);setError("");const table=supabase.from(cfg[kind].table);const result=kind==="notifications"?await table.select("*").order("published_at",{ascending:false}).limit(500):await table.select("*").is("deleted_at",null).order("sort_order",{ascending:true}).limit(500);const {data,error}=result;if(error)setError(error.message);else setRows(data||[]);setBusy(false);}
  useEffect(()=>{setForm(kind==="notifications"?{title:"",body:"",is_active:true}:{is_active:true,sort_order:0});setEditing(null);load();},[kind]);
  const visible=useMemo(()=>rows.filter(r=>JSON.stringify(r).toLowerCase().includes(query.toLowerCase())),[rows,query]);
