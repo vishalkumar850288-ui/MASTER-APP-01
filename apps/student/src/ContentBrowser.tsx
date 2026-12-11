@@ -92,6 +92,7 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
     let active = true;
     setLoading(true);
     setError('');
+    setHtmlUrl(''); setHtmlVideoUrl(''); setHtmlVideoCandidate(''); setHtmlVideoTitle('');
     if (htmlBatch) {
       setHtmlLoading(true);
       loadHtmlBatch(credentials, batchId).then(url => { if (active) setHtmlUrl(url); })
@@ -199,6 +200,7 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
   };
 
   const goBack = useCallback(() => {
+    if (htmlVideoUrl) { setHtmlVideoUrl(''); return; }
     if (resourceKind) {
       setResourceUrl('');
       setResourceHtml('');
@@ -221,16 +223,16 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
     setParentId(previous.parentId);
     setItems(previous.items);
     setError('');
-  }, [resourceKind, selectedClass, history, onExit]);
+  }, [resourceKind, selectedClass, history, htmlVideoUrl, onExit]);
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (resourceKind || selectedClass || history.length > 0) { goBack(); return true; }
+      if (resourceKind || selectedClass || htmlVideoUrl || history.length > 0) { goBack(); return true; }
       onExit();
       return true;
     });
     return () => subscription.remove();
-  }, [resourceKind, selectedClass, history, goBack, onExit]);
+  }, [resourceKind, selectedClass, htmlVideoUrl, history, goBack, onExit]);
 
   const heading = selectedClass ? selectedClass.title : level[0].toUpperCase() + level.slice(1);
   const resourceCard = (item: ContentItem, kind: 'pdf' | 'quiz') => (
