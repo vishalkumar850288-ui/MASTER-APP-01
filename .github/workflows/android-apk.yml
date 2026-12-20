@@ -44,7 +44,7 @@ jobs:
           REQUIRE_WEBVIEW_FULLSCREEN_PATCH: '1'
         run: node scripts/patch-webview-fullscreen.mjs
 
-      - name: Prepare MASTER logo and Android app icon
+      - name: Prepare MASTER logo and safe-zone Android icons
         run: |
           mkdir -p apps/student/assets
           python3 -m pip install --quiet pillow cairosvg
@@ -52,11 +52,25 @@ jobs:
           import cairosvg
           from PIL import Image
           import io
-          svg = open('apps/student/assets/master-logo.svg', 'rb').read()
-          png = cairosvg.svg2png(bytestring=svg, output_width=512, output_height=512)
-          logo = Image.open(io.BytesIO(png)).convert('RGB')
+          import xml.etree.ElementTree as ET
+
+          source = open('apps/student/assets/master-logo.svg', 'rb').read()
+          logo_png = cairosvg.svg2png(bytestring=source, output_width=512, output_height=512)
+          logo = Image.open(io.BytesIO(logo_png)).convert('RGB')
           logo.save('apps/student/assets/master-logo.jpg', quality=95, optimize=True)
-          logo.resize((1024, 1024), Image.Resampling.LANCZOS).save('apps/student/assets/master-icon.png', optimize=True)
+
+          root = ET.fromstring(source)
+          paths = [node for node in root if node.tag.endswith('path')]
+          path_markup = ''.join(ET.tostring(node, encoding='unicode') for node in paths)
+          # Keep the white mark transparent and scale it into Android's adaptive-icon safe zone.
+          safe_svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><g transform="translate(51.2 51.2) scale(0.8)" fill="#fff">{path_markup}</g></svg>'''
+          safe_png = cairosvg.svg2png(bytestring=safe_svg.encode(), output_width=1024, output_height=1024)
+          Image.open(io.BytesIO(safe_png)).convert('RGBA').save('apps/student/assets/master-mark.png', optimize=True)
+          Image.open(io.BytesIO(safe_png)).convert('RGBA').save('apps/student/assets/master-adaptive-foreground.png', optimize=True)
+
+          icon_svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="#000"/><g transform="translate(51.2 51.2) scale(0.8)" fill="#fff">{path_markup}</g></svg>'''
+          icon_png = cairosvg.svg2png(bytestring=icon_svg.encode(), output_width=1024, output_height=1024)
+          Image.open(io.BytesIO(icon_png)).convert('RGB').save('apps/student/assets/master-icon.png', optimize=True)
           PY
 
       - name: Generate native Android project
