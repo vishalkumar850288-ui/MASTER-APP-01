@@ -484,7 +484,7 @@ function MasterApp() {
               <Text style={[styles.heroTitle, { color: c.text }]}>Your learning,{"\n"}one step ahead.</Text>
               <Text style={[styles.muted, { color: c.muted, marginTop: 7 }]}>Welcome to MASTER learning space</Text>
             </View>
-            <View style={[styles.heroMark, { backgroundColor: c.blue }]}><Image source={require('./assets/master-logo.jpg')} style={styles.heroLogo} resizeMode="contain" /></View>
+            <View style={[styles.heroMark, { backgroundColor: c.blue }]}><Image source={require('./assets/master-mark.png')} style={styles.heroLogo} resizeMode="contain" /></View>
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 17 }}>
             <View style={[styles.searchBox, { flex: 1, marginTop: 0, backgroundColor: c.card, borderColor: c.border }]}>
