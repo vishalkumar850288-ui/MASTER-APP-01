@@ -42,7 +42,7 @@ function sortContentItems(items: ContentItem[], byVideoOrder = false) {
   return [...items].sort((a, b) => Number(a.series_no ?? 0) - Number(b.series_no ?? 0));
 }
 
-const HTML_VIDEO_CAPTURE_SCRIPT = `(function(){if(window.__masterVideoCaptureInstalled)return true;window.__masterVideoCaptureInstalled=true;const send=(url,title)=>{try{if(!url||!/^https?:/i.test(url))return;window.ReactNativeWebView.postMessage(JSON.stringify({type:'MASTER_VIDEO_SOURCE',url:url,title:title||document.title||'HTML Batch Video'}));}catch(e){}};const scan=()=>{document.querySelectorAll('video').forEach(v=>{if(!v.dataset.masterCapture){v.dataset.masterCapture='1';v.addEventListener('play',()=>{const src=v.currentSrc||v.src||(v.querySelector('source')||{}).src;if(src){v.pause();send(src,v.getAttribute('title')||v.getAttribute('aria-label')||document.title);}},true);}const src=v.currentSrc||v.src||(v.querySelector('source')||{}).src;if(src)send(src,v.getAttribute('title')||document.title);});};document.addEventListener('click',e=>{const a=e.target&&e.target.closest?e.target.closest('a[href]'):null;if(a&&/\\.(mp4|m4v|mov|webm|m3u8)(?:$|[?#])/i.test(a.href)){e.preventDefault();send(a.href,a.textContent||document.title);}},true);new MutationObserver(scan).observe(document.documentElement,{childList:true,subtree:true,attributes:true});scan();setInterval(scan,1500);return true;})();`;
+const HTML_VIDEO_CAPTURE_SCRIPT = `(function(){if(window.__masterMediaCaptureInstalled)return true;window.__masterMediaCaptureInstalled=true;const send=(type,url,title)=>{try{if(!url||!/^https?:/i.test(url))return;window.ReactNativeWebView.postMessage(JSON.stringify({type,url,title:title||document.title||'HTML Batch Media'}));}catch(e){}};const mediaUrl=v=>v.currentSrc||v.src||(v.querySelector('source')||{}).src||'';const scan=()=>{document.querySelectorAll('video').forEach(v=>{if(!v.dataset.masterCapture){v.dataset.masterCapture='1';v.addEventListener('play',()=>send('MASTER_VIDEO_SOURCE',mediaUrl(v),v.getAttribute('title')||v.getAttribute('aria-label')||document.title),true);v.addEventListener('loadedmetadata',()=>send('MASTER_VIDEO_SOURCE',mediaUrl(v),v.getAttribute('title')||document.title),{once:true});}const u=mediaUrl(v);if(u)send('MASTER_VIDEO_SOURCE',u,v.getAttribute('title')||document.title);});};document.addEventListener('click',e=>{const a=e.target&&e.target.closest?e.target.closest('a[href]'):null;if(!a)return;const u=a.href;if(/\\.pdf(?:$|[?#])/i.test(u)){e.preventDefault();e.stopPropagation();send('MASTER_PDF_SOURCE',u,a.textContent||document.title);return;}if(/\\.(mp4|m4v|mov|webm|m3u8)(?:$|[?#])/i.test(u)){e.preventDefault();send('MASTER_VIDEO_SOURCE',u,a.textContent||document.title);}},true);new MutationObserver(scan).observe(document.documentElement,{childList:true,subtree:true,attributes:true});scan();return true;})();`;
 
 export default function ContentBrowser({ batchId, htmlBatch = false, credentials, colors, onExit, onDownloadComplete }: Props) {
   const [level, setLevel] = useState<Level>('subjects');
@@ -307,9 +307,15 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
               <WebView source={{ html: htmlMarkup, baseUrl: htmlUrl }} originWhitelist={['https://*','http://*','file://*','data:*']} javaScriptEnabled domStorageEnabled allowsFullscreenVideo allowsBackForwardNavigationGestures setSupportMultipleWindows={false} injectedJavaScript={HTML_VIDEO_CAPTURE_SCRIPT} injectedJavaScriptForMainFrameOnly={false} onMessage={event => {
                 try {
                   const message = JSON.parse(event.nativeEvent.data);
-                  if (message?.type === 'MASTER_VIDEO_SOURCE' && typeof message.url === 'string' && /^https?:\/\//i.test(message.url)) {
-                    setHtmlVideoCandidate(message.url);
-                    setHtmlVideoTitle(typeof message.title === 'string' ? message.title : 'HTML Batch Video');
+                  if (typeof message.url === 'string' && /^https?:\/\//i.test(message.url)) {
+                    if (message.type === 'MASTER_VIDEO_SOURCE') {
+                      setHtmlVideoCandidate(message.url);
+                      setHtmlVideoTitle(typeof message.title === 'string' ? message.title : 'HTML Batch Video');
+                    } else if (message.type === 'MASTER_PDF_SOURCE') {
+                      setResourceUrl('https://docs.google.com/gview?embedded=1&url=' + encodeURIComponent(message.url));
+                      setResourceTitle(typeof message.title === 'string' ? message.title : 'HTML Batch PDF');
+                      setResourceKind('pdf');
+                    }
                   }
                 } catch { /* Ignore unrelated page messages. */ }
               }} onError={() => setError('This HTML batch could not be opened.')} style={{ flex: 1, backgroundColor: '#000' }} />
