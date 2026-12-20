@@ -10,7 +10,7 @@
       "package": "app.master.student",
       "adaptiveIcon": {
         "backgroundColor": "#07152F",
-        "foregroundImage": "./assets/master-icon.png"
+        "foregroundImage": "./assets/master-adaptive-foreground.png"
       }
     },
     "ios": {
