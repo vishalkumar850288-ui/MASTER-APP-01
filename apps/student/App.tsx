@@ -420,10 +420,16 @@ function MasterApp() {
               <TouchableOpacity style={[styles.filterOption, { borderColor: c.border }]} onPress={() => { setActiveFilter({ type: 'all', value: '', label: 'All' }); setFilterOpen(false); }}>
                 <Text style={{ color: c.text, fontWeight: activeFilter.type === 'all' ? '900' : '600' }}>All batches</Text><Text style={{ color: c.blue }}>{activeFilter.type === 'all' ? '✓' : ''}</Text>
               </TouchableOpacity>
+              <TouchableOpacity style={[styles.filterOption, { borderColor: c.border }]} onPress={() => { setActiveFilter({ type: 'all', value: '', label: 'All Categories' }); setFilterOpen(false); }}>
+                <Text style={{ color: c.text }}>All Categories</Text><Text style={{ color: c.blue }}>{activeFilter.label === 'All Categories' ? '✓' : ''}</Text>
+              </TouchableOpacity>
               <Text style={[styles.filterGroupTitle, { color: c.muted }]}>CATEGORIES</Text>
               {categories.map(category => <TouchableOpacity key={category.id} style={[styles.filterOption, { borderColor: c.border }]} onPress={() => { setActiveFilter({ type: 'category', value: category.id, label: category.name }); setFilterOpen(false); }}>
                 <Text style={{ color: c.text, fontWeight: activeFilter.type === 'category' && activeFilter.value === category.id ? '900' : '600' }}>{category.name}</Text><Text style={{ color: c.blue }}>{activeFilter.type === 'category' && activeFilter.value === category.id ? '✓' : ''}</Text>
               </TouchableOpacity>)}
+              <TouchableOpacity style={[styles.filterOption, { borderColor: c.border }]} onPress={() => { setActiveFilter({ type: 'all', value: '', label: 'All Subjects' }); setFilterOpen(false); }}>
+                <Text style={{ color: c.text }}>All Subjects</Text><Text style={{ color: c.blue }}>{activeFilter.label === 'All Subjects' ? '✓' : ''}</Text>
+              </TouchableOpacity>
               <Text style={[styles.filterGroupTitle, { color: c.muted }]}>SUBJECTS</Text>
               {subjectNames.map(name => <TouchableOpacity key={name} style={[styles.filterOption, { borderColor: c.border }]} onPress={() => { setActiveFilter({ type: 'subject', value: name, label: name }); setFilterOpen(false); }}>
                 <Text style={{ color: c.text, fontWeight: activeFilter.type === 'subject' && activeFilter.value.toLowerCase() === name.toLowerCase() ? '900' : '600' }}>{name}</Text><Text style={{ color: c.blue }}>{activeFilter.type === 'subject' && activeFilter.value.toLowerCase() === name.toLowerCase() ? '✓' : ''}</Text>
