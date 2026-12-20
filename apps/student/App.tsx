@@ -484,7 +484,7 @@ function MasterApp() {
               <Text style={[styles.heroTitle, { color: c.text }]}>Your learning,{"\n"}one step ahead.</Text>
               <Text style={[styles.muted, { color: c.muted, marginTop: 7 }]}>Welcome to MASTER learning space</Text>
             </View>
-            <View style={[styles.heroMark, { backgroundColor: c.blue }]}><Image source={require('./assets/master-mark.png')} style={styles.heroLogo} resizeMode="contain" /></View>
+            <View style={[styles.heroMark, { backgroundColor: c.blue }]}><Image source={require('./assets/master-logo.jpg')} style={styles.heroLogo} resizeMode="contain" /></View>
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 17 }}>
             <View style={[styles.searchBox, { flex: 1, marginTop: 0, backgroundColor: c.card, borderColor: c.border }]}>
@@ -663,7 +663,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   header: { minHeight: 58, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth },
   logoImage: { width: 38, height: 38, borderRadius: 9 },
-  heroLogo: { width: 58, height: 58, borderRadius: 12 },
+  heroLogo: { width: 76, height: 76, borderRadius: 24 },
   filterButton: { height: 49, minWidth: 76, maxWidth: 116, borderRadius: 15, borderWidth: 1, paddingHorizontal: 9, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 }, 
   brand: { fontSize: 16, fontWeight: '900', letterSpacing: 1.4, marginLeft: 10 },
   headerIcon: { width: 34, height: 40, alignItems: 'center', justifyContent: 'center', position: 'relative' },
@@ -682,7 +682,7 @@ const styles = StyleSheet.create({
   hero: { minHeight: 166, borderRadius: 23, padding: 19, flexDirection: 'row', alignItems: 'center', overflow: 'hidden' },
   eyebrow: { fontSize: 9, fontWeight: '800', letterSpacing: 1.2 },
   heroTitle: { fontSize: 25, lineHeight: 31, fontWeight: '900', marginTop: 8 },
-  heroMark: { width: 76, height: 76, borderRadius: 24, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-8deg' }], overflow: 'hidden' },
+  heroMark: { width: 76, height: 76, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: '#000000', transform: [{ rotate: '-8deg' }], overflow: 'hidden' },
   heroM: { color: '#FFFFFF', fontSize: 52, fontWeight: '900', fontStyle: 'italic' },
   searchBox: { height: 49, borderRadius: 15, borderWidth: 1, marginTop: 17, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center' },
   searchInput: { flex: 1, fontSize: 13, paddingVertical: 0 },
