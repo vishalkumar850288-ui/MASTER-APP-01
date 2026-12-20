@@ -611,6 +611,29 @@ function MasterApp() {
         </View>
       </Modal>
 
+      <Modal
+        visible={Boolean(selected?.kind === 'batch' && batches.find(item => item.id === selected.id)?.html_enabled)}
+        animationType="none"
+        presentationStyle="fullScreen"
+        statusBarTranslucent
+        navigationBarTranslucent
+        onRequestClose={() => setSelected(null)}
+      >
+        <View style={{ flex: 1, width: '100%', height: '100%', backgroundColor: '#000' }}>
+          <StatusBar hidden />
+          {selected?.kind === 'batch' ? (
+            <ContentBrowser
+              batchId={selected.id}
+              htmlBatch
+              credentials={installation}
+              colors={c}
+              onExit={() => setSelected(null)}
+              onDownloadComplete={() => { listOfflineVideos().then(setOfflineVideos).catch(() => undefined); }}
+            />
+          ) : null}
+        </View>
+      </Modal>
+
       {selected ? (
         <View style={[styles.detailOverlay, { backgroundColor: c.bg, padding: selected.kind === 'platform' ? 0 : 14, paddingTop: selected.kind === 'platform' ? 0 : 12 }]}>
           {selected.kind !== 'platform' ? <View style={styles.detailTopBar}>
@@ -618,7 +641,9 @@ function MasterApp() {
           </View> : null}
           {selected.kind === 'batch' ? (
             <View style={{flex:1,minHeight:0}}>
-              <ContentBrowser batchId={selected.id} htmlBatch={Boolean(batches.find(item => item.id === selected.id)?.html_enabled)} credentials={installation} colors={c} onExit={() => setSelected(null)} onDownloadComplete={() => { listOfflineVideos().then(setOfflineVideos).catch(() => undefined); }} />
+              {!Boolean(batches.find(item => item.id === selected.id)?.html_enabled) ? (
+                <ContentBrowser batchId={selected.id} credentials={installation} colors={c} onExit={() => setSelected(null)} onDownloadComplete={() => { listOfflineVideos().then(setOfflineVideos).catch(() => undefined); }} />
+              ) : null}
             </View>
           ) : selected.kind === 'platform' ? (() => {
             const platform = platforms.find(item => item.id === selected.id);
