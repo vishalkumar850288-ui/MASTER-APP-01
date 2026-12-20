@@ -33,6 +33,7 @@ export type HomeBatch = {
   is_featured: boolean;
   sort_order: number;
   html_enabled: boolean;
+  subject_names: string[];
 };
 
 export type HomePlatform = {
@@ -90,7 +91,7 @@ export async function loadHomeData() {
       .is('deleted_at', null)
       .order('sort_order'),
     supabase!.from('batches')
-      .select('id,category_id,title,banner_url,description,is_featured,sort_order,html_enabled')
+      .select('id,category_id,title,banner_url,description,is_featured,sort_order,html_enabled,subject_names')
       .eq('is_active', true)
       .is('deleted_at', null)
       .or(`publish_at.is.null,publish_at.lte.${new Date().toISOString()}`)
