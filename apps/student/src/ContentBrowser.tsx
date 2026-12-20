@@ -1,7 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import ClassVideoPlayer from './ClassVideoPlayer';
 import { WebView } from 'react-native-webview';
-import { ActivityIndicator, Alert, BackHandler, Modal, RefreshControl, ScrollView, StatusBar, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, BackHandler, Modal, Platform, RefreshControl, ScrollView, StatusBar, Text, ToastAndroid, TouchableOpacity, View } from 'react-native';
 import {
   InstallationCredentials,
   ContentItem,
@@ -67,6 +67,7 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
   const [htmlVideoUrl, setHtmlVideoUrl] = useState('');
   const [htmlVideoCandidate, setHtmlVideoCandidate] = useState('');
   const [htmlVideoTitle, setHtmlVideoTitle] = useState('');
+  const lastHtmlBackPress = useRef(0);
 
   const refreshCurrent = async () => {
     if (!credentials) return;
@@ -236,11 +237,23 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       if (resourceKind || selectedClass || htmlVideoUrl || history.length > 0) { goBack(); return true; }
+      if (htmlBatch) {
+        const now = Date.now();
+        if (now - lastHtmlBackPress.current < 2200) {
+          lastHtmlBackPress.current = 0;
+          onExit();
+        } else {
+          lastHtmlBackPress.current = now;
+          if (Platform.OS === 'android') ToastAndroid.show('Press Back again to exit this HTML batch', ToastAndroid.SHORT);
+          else Alert.alert('Exit HTML batch?', 'Press Back again to exit.');
+        }
+        return true;
+      }
       onExit();
       return true;
     });
     return () => subscription.remove();
-  }, [resourceKind, selectedClass, htmlVideoUrl, history, goBack, onExit]);
+  }, [resourceKind, selectedClass, htmlVideoUrl, history, goBack, onExit, htmlBatch]);
 
   const heading = selectedClass ? selectedClass.title : level[0].toUpperCase() + level.slice(1);
   const resourceCard = (item: ContentItem, kind: 'pdf' | 'quiz') => (
