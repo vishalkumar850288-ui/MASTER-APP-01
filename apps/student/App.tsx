@@ -282,7 +282,7 @@ function MasterApp() {
 
   const batchTiles: Tile[] = useMemo(() => batches.map(item => ({ id:item.id, title:item.title, subtitle:categories.find(category=>category.id===item.category_id)?.name ?? 'Batch', kind:'batch', tag:item.is_featured?'FEATURED':undefined, categoryId:item.category_id })),[batches,categories]);
   const platformTiles: Tile[] = useMemo(() => platforms.map(item => ({ id:item.id, title:item.name, subtitle:item.is_free?'Free platform':item.platform_type, kind:'platform' })),[platforms]);
-  const subjectNames = useMemo(() => [...new Set(batches.flatMap(batch => batch.subject_names ?? []).map(name => String(name).trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b)), [batches]);
+  const subjectNames = useMemo(() => [...new Set(batches.flatMap(batch => batch.subject_names ?? []).map(name => String(name).trim()).filter(Boolean))], [batches]);
   const filteredBatches = useMemo(() => batchTiles.filter(tile => {
     const batch = batches.find(entry => entry.id === tile.id);
     const matchesSearch = tile.title.toLowerCase().includes(search.toLowerCase());
