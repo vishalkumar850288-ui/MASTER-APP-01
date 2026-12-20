@@ -47,15 +47,16 @@ jobs:
       - name: Prepare MASTER logo and Android app icon
         run: |
           mkdir -p apps/student/assets
-          base64 -d apps/student/assets/master-logo.jpg.b64 > apps/student/assets/master-logo.jpg
-          python3 -m pip install --quiet pillow
+          python3 -m pip install --quiet pillow cairosvg
           python3 - <<'PY'
+          import cairosvg
           from PIL import Image
-          logo = Image.open('apps/student/assets/master-logo.jpg').convert('RGB')
-          icon = Image.new('RGB', (1024, 1024), (7, 21, 47))
-          mark = logo.resize((900, 900), Image.Resampling.LANCZOS)
-          icon.paste(mark, ((1024 - 900) // 2, (1024 - 900) // 2))
-          icon.save('apps/student/assets/master-icon.png', optimize=True)
+          import io
+          svg = open('apps/student/assets/master-logo.svg', 'rb').read()
+          png = cairosvg.svg2png(bytestring=svg, output_width=512, output_height=512)
+          logo = Image.open(io.BytesIO(png)).convert('RGB')
+          logo.save('apps/student/assets/master-logo.jpg', quality=95, optimize=True)
+          logo.resize((1024, 1024), Image.Resampling.LANCZOS).save('apps/student/assets/master-icon.png', optimize=True)
           PY
 
       - name: Generate native Android project
