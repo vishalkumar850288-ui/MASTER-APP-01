@@ -37,6 +37,8 @@ function MasterApp() {
   const [openingPlatform, setOpeningPlatform] = useState(false);
   const [tab, setTab] = useState<Tab>('Home');
   const [search, setSearch] = useState('');
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [activeFilter, setActiveFilter] = useState<{ type: 'all' | 'category' | 'subject'; value: string; label: string }>({ type: 'all', value: '', label: 'All' });
   const [saved, setSaved] = useState<string[]>([]);
   const [savedLoaded, setSavedLoaded] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -280,7 +282,13 @@ function MasterApp() {
 
   const batchTiles: Tile[] = useMemo(() => batches.map(item => ({ id:item.id, title:item.title, subtitle:categories.find(category=>category.id===item.category_id)?.name ?? 'Batch', kind:'batch', tag:item.is_featured?'FEATURED':undefined, categoryId:item.category_id })),[batches,categories]);
   const platformTiles: Tile[] = useMemo(() => platforms.map(item => ({ id:item.id, title:item.name, subtitle:item.is_free?'Free platform':item.platform_type, kind:'platform' })),[platforms]);
-  const filteredBatches = useMemo(() => batchTiles.filter(x=>x.title.toLowerCase().includes(search.toLowerCase())),[batchTiles,search]);
+  const subjectNames = useMemo(() => [...new Set(batches.flatMap(batch => batch.subject_names ?? []).map(name => String(name).trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b)), [batches]);
+  const filteredBatches = useMemo(() => batchTiles.filter(tile => {
+    const batch = batches.find(entry => entry.id === tile.id);
+    const matchesSearch = tile.title.toLowerCase().includes(search.toLowerCase());
+    const matchesFilter = activeFilter.type === 'all' || (activeFilter.type === 'category' ? tile.categoryId === activeFilter.value : (batch?.subject_names ?? []).some(name => String(name).toLowerCase() === activeFilter.value.toLowerCase()));
+    return matchesSearch && matchesFilter;
+  }), [batchTiles, batches, search, activeFilter]);
   const filteredPlatforms = useMemo(() => platformTiles.filter(x=>x.title.toLowerCase().includes(search.toLowerCase())),[platformTiles,search]);
   const hasSavedAccess = accessStatus?.ok === true &&
     accessStatus.has_access === true &&
@@ -400,6 +408,35 @@ function MasterApp() {
         <TouchableOpacity onPress={() => setMenuOpen(v => !v)} style={styles.headerIcon}><Text style={[styles.headerIconText, { color: c.text }]}>☰</Text></TouchableOpacity>
       </View> : null}
 
+      <Modal visible={filterOpen} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setFilterOpen(false)}>
+        <View style={styles.filterBackdrop}>
+          <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={() => setFilterOpen(false)} />
+          <View style={[styles.filterSheet, { backgroundColor: c.card, borderColor: c.border }]}>
+            <View style={styles.filterSheetHead}>
+              <Text style={[styles.sectionTitle, { color: c.text }]}>Filter batches</Text>
+              <TouchableOpacity onPress={() => setFilterOpen(false)}><Text style={{ color: c.muted, fontSize: 22 }}>×</Text></TouchableOpacity>
+            </View>
+            <ScrollView style={{ maxHeight: 440 }} keyboardShouldPersistTaps="handled">
+              <TouchableOpacity style={[styles.filterOption, { borderColor: c.border }]} onPress={() => { setActiveFilter({ type: 'all', value: '', label: 'All' }); setFilterOpen(false); }}>
+                <Text style={{ color: c.text, fontWeight: activeFilter.type === 'all' ? '900' : '600' }}>All batches</Text><Text style={{ color: c.blue }}>{activeFilter.type === 'all' ? '✓' : ''}</Text>
+              </TouchableOpacity>
+              <Text style={[styles.filterGroupTitle, { color: c.muted }]}>CATEGORIES</Text>
+              {categories.map(category => <TouchableOpacity key={category.id} style={[styles.filterOption, { borderColor: c.border }]} onPress={() => { setActiveFilter({ type: 'category', value: category.id, label: category.name }); setFilterOpen(false); }}>
+                <Text style={{ color: c.text, fontWeight: activeFilter.type === 'category' && activeFilter.value === category.id ? '900' : '600' }}>{category.name}</Text><Text style={{ color: c.blue }}>{activeFilter.type === 'category' && activeFilter.value === category.id ? '✓' : ''}</Text>
+              </TouchableOpacity>)}
+              <Text style={[styles.filterGroupTitle, { color: c.muted }]}>SUBJECTS</Text>
+              {subjectNames.map(name => <TouchableOpacity key={name} style={[styles.filterOption, { borderColor: c.border }]} onPress={() => { setActiveFilter({ type: 'subject', value: name, label: name }); setFilterOpen(false); }}>
+                <Text style={{ color: c.text, fontWeight: activeFilter.type === 'subject' && activeFilter.value.toLowerCase() === name.toLowerCase() ? '900' : '600' }}>{name}</Text><Text style={{ color: c.blue }}>{activeFilter.type === 'subject' && activeFilter.value.toLowerCase() === name.toLowerCase() ? '✓' : ''}</Text>
+              </TouchableOpacity>)}
+              {categories.length === 0 && subjectNames.length === 0 ? <Text style={[styles.muted, { color: c.muted, paddingVertical: 12 }]}>No categories or subjects have been added yet.</Text> : null}
+            </ScrollView>
+            <TouchableOpacity style={[styles.filterReset, { backgroundColor: c.blue }]} onPress={() => { setActiveFilter({ type: 'all', value: '', label: 'All' }); setFilterOpen(false); }}>
+              <Text style={{ color: '#fff', fontWeight: '800' }}>Reset filter</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
       <Modal visible={menuOpen} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setMenuOpen(false)}>
         <View style={styles.menuBackdrop}>
           <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={() => setMenuOpen(false)} />
@@ -441,12 +478,18 @@ function MasterApp() {
               <Text style={[styles.heroTitle, { color: c.text }]}>Your learning,{"\n"}one step ahead.</Text>
               <Text style={[styles.muted, { color: c.muted, marginTop: 7 }]}>Welcome to MASTER learning space</Text>
             </View>
-            <View style={[styles.heroMark, { backgroundColor: c.blue }]}><Text style={styles.heroM}>M</Text></View>
+            <View style={[styles.heroMark, { backgroundColor: c.blue }]}><Image source={require('./assets/master-logo.jpg')} style={styles.heroLogo} resizeMode="contain" /></View>
           </View>
-          <View style={[styles.searchBox, { backgroundColor: c.card, borderColor: c.border }]}>
-            <Text style={{ color: c.muted, fontSize: 19, marginRight: 9 }}>⌕</Text>
-            <TextInput value={search} onChangeText={setSearch} placeholder="Search batches and platforms" placeholderTextColor={c.muted} style={[styles.searchInput, { color: c.text }]} />
-            {search.length > 0 ? <TouchableOpacity onPress={() => setSearch('')}><Text style={{ color: c.muted }}>✕</Text></TouchableOpacity> : null}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 17 }}>
+            <View style={[styles.searchBox, { flex: 1, marginTop: 0, backgroundColor: c.card, borderColor: c.border }]}>
+              <Text style={{ color: c.muted, fontSize: 19, marginRight: 9 }}>⌕</Text>
+              <TextInput value={search} onChangeText={setSearch} placeholder="Search batches and platforms" placeholderTextColor={c.muted} style={[styles.searchInput, { color: c.text }]} />
+              {search.length > 0 ? <TouchableOpacity onPress={() => setSearch('')}><Text style={{ color: c.muted }}>✕</Text></TouchableOpacity> : null}
+            </View>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Filter categories and subjects" onPress={() => setFilterOpen(true)} style={[styles.filterButton, { backgroundColor: c.card, borderColor: c.border }]}>
+              <Text style={{ color: c.blue, fontSize: 17 }}>☷</Text>
+              <Text numberOfLines={1} style={{ color: c.text, fontSize: 11, fontWeight: '800', maxWidth: 66 }}>{activeFilter.label}</Text>
+            </TouchableOpacity>
           </View>
           <Section title="Batches" action="View all" onPress={() => setCatalogPage('batches')}>
             {homeLoading ? <Text style={[styles.empty,{color:c.muted}]}>Loading batches…</Text> : null}
@@ -614,18 +657,26 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   header: { minHeight: 58, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth },
   logoImage: { width: 38, height: 38, borderRadius: 9 },
+  heroLogo: { width: 58, height: 58, borderRadius: 12 },
+  filterButton: { height: 49, minWidth: 76, maxWidth: 116, borderRadius: 15, borderWidth: 1, paddingHorizontal: 9, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 }, 
   brand: { fontSize: 16, fontWeight: '900', letterSpacing: 1.4, marginLeft: 10 },
   headerIcon: { width: 34, height: 40, alignItems: 'center', justifyContent: 'center', position: 'relative' },
   headerIconText: { fontSize: 23 },
   notificationDot: { position: 'absolute', top: 6, right: 3, width: 9, height: 9, borderRadius: 5, backgroundColor: '#EF4444', borderWidth: 1.5, borderColor: '#FFFFFF' },
   menuBackdrop: { flex: 1, backgroundColor: '#00000035', alignItems: 'flex-end', paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight ?? 24) + 62 : 70, paddingRight: 14 },
+  filterBackdrop: { flex: 1, backgroundColor: '#00000066', justifyContent: 'flex-end', padding: 14 },
+  filterSheet: { maxHeight: '78%', borderWidth: 1, borderRadius: 22, padding: 16, overflow: 'hidden' },
+  filterSheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
+  filterOption: { minHeight: 44, borderBottomWidth: StyleSheet.hairlineWidth, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 9 },
+  filterGroupTitle: { fontSize: 10, fontWeight: '900', letterSpacing: 1, marginTop: 14, marginBottom: 4 },
+  filterReset: { minHeight: 44, borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
   menu: { width: 245, borderWidth: 1, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 7, elevation: 18 },
   menuRow: { minHeight: 43, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#71809630' },
   content: { paddingHorizontal: 18, paddingTop: 18, paddingBottom: 110 },
   hero: { minHeight: 166, borderRadius: 23, padding: 19, flexDirection: 'row', alignItems: 'center', overflow: 'hidden' },
   eyebrow: { fontSize: 9, fontWeight: '800', letterSpacing: 1.2 },
   heroTitle: { fontSize: 25, lineHeight: 31, fontWeight: '900', marginTop: 8 },
-  heroMark: { width: 76, height: 76, borderRadius: 24, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-8deg' }] },
+  heroMark: { width: 76, height: 76, borderRadius: 24, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-8deg' }], overflow: 'hidden' },
   heroM: { color: '#FFFFFF', fontSize: 52, fontWeight: '900', fontStyle: 'italic' },
   searchBox: { height: 49, borderRadius: 15, borderWidth: 1, marginTop: 17, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center' },
   searchInput: { flex: 1, fontSize: 13, paddingVertical: 0 },
