@@ -283,6 +283,7 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
 
       {resourceKind === 'pdf' ? (
         <View style={{ flex: 1, minHeight: 360, borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card }}>
+          {htmlBatch ? <View style={{ minHeight: 56, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderBottomWidth: 1, borderBottomColor: colors.border }}><Image source={require('../assets/master-logo.jpg')} style={{ width: 30, height: 30 }} resizeMode="contain"/><Text style={{ color: colors.text, fontWeight: '900', fontSize: 17, marginLeft: 8 }}>MASTER</Text></View> : null}
           <View style={{ minHeight: 48, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: colors.border }}><Text numberOfLines={1} style={{ color: colors.text, fontWeight: '800', flex: 1 }}>{resourceTitle}</Text><TouchableOpacity onPress={goBack} style={{ padding: 8 }}><Text style={{ color: colors.blue, fontWeight: '800' }}>Close</Text></TouchableOpacity></View>
           <WebView source={{ uri: resourceUrl }} originWhitelist={['https://*','http://*']} javaScriptEnabled domStorageEnabled allowsFullscreenVideo setSupportMultipleWindows={false} startInLoadingState style={{ flex: 1, backgroundColor: colors.card }} onError={() => Alert.alert('Unable to open PDF', 'This PDF could not be displayed inside MASTER.')} />
         </View>
@@ -325,25 +326,6 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
               {!!error ? <TouchableOpacity onPress={() => { setError(''); setHtmlLoading(true); if (credentials) loadHtmlBatch(credentials, batchId).then(async url => { const response = await fetch(url); if (!response.ok) throw new Error(`HTML batch could not be loaded (HTTP ${response.status}).`); const markup = await response.text(); if (!markup.trim()) throw new Error('This HTML batch is empty.'); setHtmlUrl(url); setHtmlMarkup(markup); }).catch(e => setError(e.message)).finally(() => setHtmlLoading(false)); }} style={{ marginTop: 12 }}><Text style={{ color: colors.blue, fontWeight: '800' }}>Retry</Text></TouchableOpacity> : null}
             </View>
           )}
-        </View>
-      ) : resourceKind === 'pdf' ? (
-        <View style={{ flex: 1, minHeight: 360, borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card }}>
-          <>{htmlBatch ? <View style={{ minHeight: 56, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderBottomWidth: 1, borderBottomColor: colors.border }}><Image source={require('../assets/master-logo.jpg')} style={{ width: 30, height: 30 }} resizeMode="contain"/><Text style={{ color: colors.text, fontWeight: '900', fontSize: 17, marginLeft: 8 }}>MASTER</Text></View> : null}<View style={{ minHeight: 48, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: colors.border }}>
-            <Text numberOfLines={1} style={{ color: colors.text, fontWeight: '800', flex: 1 }}>PDF Notes · {resourceTitle}</Text>
-            <TouchableOpacity onPress={goBack} style={{ padding: 8 }}><Text style={{ color: colors.blue, fontWeight: '800' }}>Close</Text></TouchableOpacity>
-          </View>
-          <WebView
-            source={{ uri: resourceUrl }}
-            originWhitelist={['https://*', 'http://*']}
-            javaScriptEnabled
-            domStorageEnabled
-            allowsFullscreenVideo
-            setSupportMultipleWindows={false}
-            startInLoadingState
-            renderLoading={() => <View style={{ flex: 1, minHeight: 240, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator color={colors.blue} /><Text style={{ color: colors.muted, marginTop: 8 }}>Opening PDF…</Text></View>}
-            onError={() => Alert.alert('Unable to open', 'This PDF could not be displayed inside MASTER.')}
-            style={{ flex: 1, backgroundColor: colors.card }}
-          />
         </View>
       ) : selectedClass ? (
         <ScrollView contentContainerStyle={{ paddingBottom: 110 }} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrent} tintColor={colors.blue} colors={[colors.blue]} />}>
