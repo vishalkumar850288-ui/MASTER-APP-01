@@ -288,7 +288,7 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
         </View>
       ) : htmlBatch ? (
         <View style={{ flex: 1, minHeight: 0, borderRadius: 14, overflow: 'hidden', backgroundColor: '#000' }}>
-          <View style={{ minHeight: 56, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderBottomWidth: 1, borderBottomColor: colors.border }}><Image source={require('../assets/master-logo.jpg')} style={{ width: 30, height: 30 }} resizeMode="contain"/><Text style={{ color: colors.text, fontWeight: '900', fontSize: 17, flex: 1, marginLeft: 8 }}>MASTER</Text><TouchableOpacity onPress={onExit} style={{ padding: 8 }}><Text style={{ color: colors.blue, fontWeight: '900' }}>Back</Text></TouchableOpacity></View>
+          <View style={{ minHeight: 56, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderBottomWidth: 1, borderBottomColor: colors.border }}><Image source={require('../assets/master-logo.jpg')} style={{ width: 30, height: 30 }} resizeMode="contain"/><Text style={{ color: colors.text, fontWeight: '900', fontSize: 17, flex: 1, marginLeft: 8 }}>MASTER</Text><TouchableOpacity onPress={() => { const now = Date.now(); if (now - lastHtmlBackPress.current < 2200) { lastHtmlBackPress.current = 0; onExit(); } else { lastHtmlBackPress.current = now; if (Platform.OS === 'android') ToastAndroid.show('Press Back again to exit this HTML batch', ToastAndroid.SHORT); else Alert.alert('Exit HTML batch?', 'Press Back again to exit.'); } }} style={{ padding: 8 }}><Text style={{ color: colors.blue, fontWeight: '900' }}>Back</Text></TouchableOpacity></View>
           {htmlVideoUrl ? (
             <View style={{ flex: 1, minHeight: 0 }}>
               <View style={{ minHeight: 46, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card }}>
@@ -328,7 +328,7 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
         </View>
       ) : resourceKind === 'pdf' ? (
         <View style={{ flex: 1, minHeight: 360, borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card }}>
-          <View style={{ minHeight: 48, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: colors.border }}>
+          <>{htmlBatch ? <View style={{ minHeight: 56, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderBottomWidth: 1, borderBottomColor: colors.border }}><Image source={require('../assets/master-logo.jpg')} style={{ width: 30, height: 30 }} resizeMode="contain"/><Text style={{ color: colors.text, fontWeight: '900', fontSize: 17, marginLeft: 8 }}>MASTER</Text></View> : null}<View style={{ minHeight: 48, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: colors.border }}>
             <Text numberOfLines={1} style={{ color: colors.text, fontWeight: '800', flex: 1 }}>PDF Notes · {resourceTitle}</Text>
             <TouchableOpacity onPress={goBack} style={{ padding: 8 }}><Text style={{ color: colors.blue, fontWeight: '800' }}>Close</Text></TouchableOpacity>
           </View>

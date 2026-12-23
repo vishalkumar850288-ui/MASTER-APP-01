@@ -256,9 +256,7 @@ function MasterApp() {
     }
   };
 
-  const hasUnreadNotifications = notifications.some(item =>
-    !lastNotificationSeen || new Date(item.published_at).getTime() > new Date(lastNotificationSeen).getTime()
-  );
+  const hasUnreadNotifications = notifications.some(item => item.is_read !== true);
 
   const verifyAccessKey = async () => {
     if (!installation) { Alert.alert('Please wait', 'Secure device setup is still starting.'); return; }
