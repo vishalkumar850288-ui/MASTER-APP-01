@@ -6,7 +6,7 @@ import {
 } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { loadHomeData, loadNotifications, getAccessStatus, checkPlatformAccess, redeemAccessKey, getAdminPanelUrl, getGenerateKeyUrl, AccessStatus, HomeBatch, HomeCategory, HomePlatform, InstallationCredentials, MasterNotification } from './src/lib/masterApi';
+import { loadHomeData, loadNotifications, getAccessStatus, checkPlatformAccess, redeemAccessKey, getAdminPanelUrl, getGenerateKeyUrl, markNotificationRead, AccessStatus, HomeBatch, HomeCategory, HomePlatform, InstallationCredentials, MasterNotification } from './src/lib/masterApi';
 import { ensureInstallationRegistered } from './src/lib/installation';
 import ContentBrowser from './src/ContentBrowser';
 import ClassVideoPlayer from './src/ClassVideoPlayer';
@@ -52,6 +52,7 @@ function MasterApp() {
   const [notificationsLoading, setNotificationsLoading] = useState(true);
   const [notificationsError, setNotificationsError] = useState('');
   const [lastNotificationSeen, setLastNotificationSeen] = useState<string | null>(null);
+  const [activeAnnouncement, setActiveAnnouncement] = useState<MasterNotification | null>(null);
   const [homeLoading, setHomeLoading] = useState(true);
   const [homeError, setHomeError] = useState('');
   const [installation, setInstallation] = useState<InstallationCredentials | null>(null);
@@ -138,12 +139,14 @@ function MasterApp() {
     return () => { active = false; };
   }, []);
   useEffect(() => {
+    if (!installation) return;
     let active = true;
     const load = async () => {
       try {
-        const items = await loadNotifications();
+        const items = await loadNotifications(installation);
         if (active) {
           setNotifications(items);
+          setActiveAnnouncement(current => current ?? items.find(item => !item.is_read) ?? null);
           setNotificationsError('');
           if (tab === 'Notifications') {
             const seenAt = items[0]?.published_at ?? new Date().toISOString();
@@ -163,7 +166,7 @@ function MasterApp() {
       if (state === 'active') void load();
     });
     return () => { active = false; clearInterval(timer); subscription.remove(); };
-  }, [tab]);
+  }, [tab, installation]);
   useEffect(() => {
     let active = true;
     loadHomeData().then(data => {
@@ -203,8 +206,9 @@ function MasterApp() {
       const data = await loadHomeData();
       setCategories(data.categories); setBatches(data.batches); setPlatforms(data.platforms); setHomeError('');
       try {
-        const items = await loadNotifications();
+        const items = installation ? await loadNotifications(installation) : [];
         setNotifications(items);
+        setActiveAnnouncement(current => current ?? items.find(item => !item.is_read) ?? null);
         setNotificationsError('');
         if (tab === 'Notifications') {
           const seenAt = items[0]?.published_at ?? new Date().toISOString();
@@ -224,8 +228,10 @@ function MasterApp() {
     setTab('Notifications');
     setNotificationsLoading(true);
     try {
-      const items = await loadNotifications();
+      if (!installation) throw new Error('Secure device setup is still starting.');
+      const items = await loadNotifications(installation);
       setNotifications(items);
+      setActiveAnnouncement(current => current ?? items.find(item => !item.is_read) ?? null);
       setNotificationsError('');
       const seenAt = items[0]?.published_at ?? new Date().toISOString();
       setLastNotificationSeen(seenAt);
@@ -234,6 +240,19 @@ function MasterApp() {
       setNotificationsError(error instanceof Error ? error.message : 'Could not load notifications.');
     } finally {
       setNotificationsLoading(false);
+    }
+  };
+
+  const closeAnnouncement = async () => {
+    if (!activeAnnouncement || !installation) { setActiveAnnouncement(null); return; }
+    const current = activeAnnouncement;
+    try {
+      await markNotificationRead(installation, current.id);
+      setNotifications(old => old.map(item => item.id === current.id ? { ...item, is_read: true } : item));
+      const next = notifications.find(item => item.id !== current.id && !item.is_read);
+      setActiveAnnouncement(next ?? null);
+    } catch (error) {
+      Alert.alert('Notification', error instanceof Error ? error.message : 'Could not close this announcement. Please try again.');
     }
   };
 
@@ -407,6 +426,24 @@ function MasterApp() {
         </TouchableOpacity>
         <TouchableOpacity onPress={() => setMenuOpen(v => !v)} style={styles.headerIcon}><Text style={[styles.headerIconText, { color: c.text }]}>☰</Text></TouchableOpacity>
       </View> : null}
+
+      <Modal visible={!!activeAnnouncement} transparent animationType="fade" statusBarTranslucent onRequestClose={() => void closeAnnouncement()}>
+        <View style={{ flex: 1, backgroundColor: '#00000088', justifyContent: 'center', padding: 22 }}>
+          <View style={{ backgroundColor: c.card, borderColor: c.border, borderWidth: 1, borderRadius: 22, padding: 20, elevation: 12 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
+              <Text style={{ fontSize: 21, marginRight: 9 }}>🔔</Text>
+              <Text style={{ color: c.blue, fontSize: 11, fontWeight: '900', letterSpacing: 1 }}>OWNER ANNOUNCEMENT</Text>
+            </View>
+            <Text style={{ color: c.text, fontSize: 19, fontWeight: '900', marginBottom: 9 }}>{activeAnnouncement?.title}</Text>
+            <ScrollView style={{ maxHeight: 300 }}>
+              <Text style={{ color: c.text, fontSize: 14, lineHeight: 21 }}>{activeAnnouncement?.body}</Text>
+            </ScrollView>
+            <TouchableOpacity onPress={() => void closeAnnouncement()} style={{ marginTop: 18, minHeight: 46, borderRadius: 13, backgroundColor: c.blue, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ color: '#fff', fontWeight: '900' }}>Close</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
 
       <Modal visible={filterOpen} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setFilterOpen(false)}>
         <View style={styles.filterBackdrop}>

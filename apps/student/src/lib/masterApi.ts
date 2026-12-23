@@ -170,7 +170,7 @@ export function refreshProtectedMedia(
   mediaType: 'video' | 'pdf' | 'quiz',
   id: string,
 ) {
-  return edge<{ ok: true; url: string | null; expires_in: number; access: AccessStatus }>(
+  return edge<{ ok: true; url: string | null; quiz_type?: string | null; quiz_html?: string | null; expires_in: number; access: AccessStatus }>(
     'master-content',
     {
       action: 'refresh_media',

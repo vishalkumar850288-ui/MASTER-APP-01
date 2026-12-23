@@ -72,6 +72,7 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
   const [htmlVideoCandidate, setHtmlVideoCandidate] = useState('');
   const [htmlVideoTitle, setHtmlVideoTitle] = useState('');
   const lastHtmlBackPress = useRef(0);
+  const lastResourceBackPress = useRef(0);
 
   const refreshCurrent = async () => {
     if (!credentials) return;
@@ -232,7 +233,7 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (resourceKind) { const now = Date.now(); if (now - lastHtmlBackPress.current < 2200) { lastHtmlBackPress.current = 0; goBack(); } else { lastHtmlBackPress.current = now; if (Platform.OS === 'android') ToastAndroid.show('Press Back again to close this page', ToastAndroid.SHORT); else Alert.alert('Close page?', 'Press Back again to close this page.'); } return true; }
+      if (resourceKind) { const now = Date.now(); if (now - lastResourceBackPress.current < 2200) { lastResourceBackPress.current = 0; goBack(); } else { lastResourceBackPress.current = now; if (Platform.OS === 'android') ToastAndroid.show('Press Back again to close this page', ToastAndroid.SHORT); else Alert.alert('Close page?', 'Press Back again to close this page.'); } return true; }
       if (selectedClass || htmlVideoUrl || history.length > 0) { goBack(); return true; }
       if (htmlBatch) {
         const now = Date.now();
