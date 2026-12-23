@@ -51,7 +51,6 @@ function MasterApp() {
   const [notifications, setNotifications] = useState<MasterNotification[]>([]);
   const [notificationsLoading, setNotificationsLoading] = useState(true);
   const [notificationsError, setNotificationsError] = useState('');
-  const [lastNotificationSeen, setLastNotificationSeen] = useState<string | null>(null);
   const [activeAnnouncement, setActiveAnnouncement] = useState<MasterNotification | null>(null);
   const [homeLoading, setHomeLoading] = useState(true);
   const [homeError, setHomeError] = useState('');
@@ -131,13 +130,7 @@ function MasterApp() {
     ensureInstallationRegistered().then(value => { if (active) { setInstallation(value); setInstallationError(''); } }).catch(error => { if (active) { const message = error instanceof Error ? error.message : 'Secure device setup failed.'; setInstallationError(message); setAccessStatus({ ok: false, has_access: false, error: message }); setAccessLoading(false); } });
     return () => { active = false; };
   }, []);
-  useEffect(() => {
-    let active = true;
-    AsyncStorage.getItem('master.notifications.last-seen.v1').then(value => {
-      if (active && value) setLastNotificationSeen(value);
-    }).catch(() => undefined);
-    return () => { active = false; };
-  }, []);
+
   useEffect(() => {
     if (!installation) return;
     let active = true;
@@ -149,9 +142,6 @@ function MasterApp() {
           setActiveAnnouncement(current => current ?? items.find(item => !item.is_read) ?? null);
           setNotificationsError('');
           if (tab === 'Notifications') {
-            const seenAt = items[0]?.published_at ?? new Date().toISOString();
-            setLastNotificationSeen(seenAt);
-            void AsyncStorage.setItem('master.notifications.last-seen.v1', seenAt);
           }
         }
       } catch (error) {
@@ -211,9 +201,6 @@ function MasterApp() {
         setActiveAnnouncement(current => current ?? items.find(item => !item.is_read) ?? null);
         setNotificationsError('');
         if (tab === 'Notifications') {
-          const seenAt = items[0]?.published_at ?? new Date().toISOString();
-          setLastNotificationSeen(seenAt);
-          await AsyncStorage.setItem('master.notifications.last-seen.v1', seenAt);
         }
       } catch (error) {
         setNotificationsError(error instanceof Error ? error.message : 'Could not load notifications.');
@@ -233,9 +220,6 @@ function MasterApp() {
       setNotifications(items);
       setActiveAnnouncement(current => current ?? items.find(item => !item.is_read) ?? null);
       setNotificationsError('');
-      const seenAt = items[0]?.published_at ?? new Date().toISOString();
-      setLastNotificationSeen(seenAt);
-      await AsyncStorage.setItem('master.notifications.last-seen.v1', seenAt);
     } catch (error) {
       setNotificationsError(error instanceof Error ? error.message : 'Could not load notifications.');
     } finally {

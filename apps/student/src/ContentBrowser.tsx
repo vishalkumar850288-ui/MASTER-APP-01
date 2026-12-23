@@ -152,9 +152,9 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
     try {
       const result = await refreshProtectedMedia(credentials, batchId, kind, id);
       if (!result.url && !(kind === 'quiz' && result.quiz_html)) throw new Error('This media is not available yet.');
-      if (kind === 'video') setVideoUrl(result.url);
+      if (kind === 'video') { if (!result.url) throw new Error('This video is not available yet.'); setVideoUrl(result.url); }
       else {
-        setResourceUrl(result.url);
+        setResourceUrl(result.url ?? '');
         setResourceTitle(title);
         if (kind === 'quiz') {
           // Fetch the signed HTML document as markup, then render it in a clean
