@@ -28,7 +28,8 @@ Deno.serve(async(req:Request)=>{
    topics:["platform_id","chapter_id","title","is_active","sort_order","deleted_at","updated_at"],
    classes:["platform_id","topic_id","title","video_url","video_storage_path","series_no","is_active","deleted_at","updated_at"],
    class_pdfs:["platform_id","class_id","title","url","storage_path","is_active","sort_order","deleted_at","updated_at"],
-   class_quizzes:["platform_id","class_id","title","quiz_type","quiz_url","quiz_html","storage_path","is_active","sort_order","deleted_at","updated_at"]
+   class_quizzes:["platform_id","class_id","title","quiz_type","quiz_url","quiz_html","storage_path","is_active","sort_order","deleted_at","updated_at"],
+   content_nodes:["batch_id","parent_type","parent_id","node_type","title","sort_order","is_active","deleted_at","video_url","video_storage_path","resource_url","storage_path","quiz_type","quiz_url","quiz_html","created_at","updated_at"]
   };
   const appColumns:Record<string,string[]> = {
    app_buttons:["text","url","placement","icon","sort_order","is_active","updated_at"],
