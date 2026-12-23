@@ -124,7 +124,7 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
         const siblingVideos = items.filter(entry => entry.node_type === 'video');
         const index = siblingVideos.findIndex(entry => entry.id === item.id);
         setNextClass(index >= 0 ? siblingVideos[index + 1] ?? null : null);
-        setResources({ pdfs: (result.items ?? []).filter(x => x.node_type === 'pdf'), quizzes: (result.items ?? []).filter(x => x.node_type === 'quiz') });
+        setResources({ pdfs: (result.items ?? []).filter(x => x.node_type === 'pdf'), quizzes: (result.items ?? []).filter(x => x.node_type === 'quiz'), extras: (result.items ?? []).filter(x => x.node_type !== 'pdf' && x.node_type !== 'quiz') });
         setVideoUrl('');
       } catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not load video details.'); }
       finally { setLoading(false); }
@@ -191,7 +191,7 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
       const classIndex = items.findIndex(entry => entry.id === target.id);
       setSelectedClass(target);
       setNextClass(classIndex >= 0 ? items[classIndex + 1] ?? null : null);
-      setResources({ pdfs: (result.items ?? []).filter(x => x.node_type === 'pdf'), quizzes: (result.items ?? []).filter(x => x.node_type === 'quiz') });
+      setResources({ pdfs: (result.items ?? []).filter(x => x.node_type === 'pdf'), quizzes: (result.items ?? []).filter(x => x.node_type === 'quiz'), extras: (result.items ?? []).filter(x => x.node_type !== 'pdf' && x.node_type !== 'quiz') });
       setVideoUrl(media.url);
     } catch (reason) {
       Alert.alert('Next video unavailable', reason instanceof Error ? reason.message : 'Please try again.');
