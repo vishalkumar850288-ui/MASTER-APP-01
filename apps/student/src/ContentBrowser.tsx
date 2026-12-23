@@ -12,7 +12,7 @@ import {
 
 type Level = 'subjects' | 'chapters' | 'topics' | 'classes' | 'folder';
 type Frame = { title: string; level: Level; parentId: string; items: ContentItem[] };
-type ClassResources = { pdfs: ContentItem[]; quizzes: ContentItem[] };
+type ClassResources = { pdfs: ContentItem[]; quizzes: ContentItem[]; extras: ContentItem[] };
 
 type Props = {
   batchId: string;
@@ -48,7 +48,7 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
   const [history, setHistory] = useState<Frame[]>([]);
   const [selectedClass, setSelectedClass] = useState<ContentItem | null>(null);
   const [nextClass, setNextClass] = useState<ContentItem | null>(null);
-  const [resources, setResources] = useState<ClassResources>({ pdfs: [], quizzes: [] });
+  const [resources, setResources] = useState<ClassResources>({ pdfs: [], quizzes: [], extras: [] });
   const [loading, setLoading] = useState(false);
   const [openingMedia, setOpeningMedia] = useState('');
   const [videoUrl, setVideoUrl] = useState('');
@@ -73,7 +73,7 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
     try {
       if (selectedClass) {
         const result = await loadProtectedContent(credentials, batchId, 'children', { parent_type: 'video', parent_id: selectedClass.id });
-        setResources({ pdfs: (result.items ?? []).filter(x => x.node_type === 'pdf'), quizzes: (result.items ?? []).filter(x => x.node_type === 'quiz') });
+        setResources({ pdfs: (result.items ?? []).filter(x => x.node_type === 'pdf'), quizzes: (result.items ?? []).filter(x => x.node_type === 'quiz'), extras: (result.items ?? []).filter(x => x.node_type !== 'pdf' && x.node_type !== 'quiz') });
       } else {
         const result = await loadProtectedContent(credentials, batchId, 'children', { parent_type: contentParentType(level), parent_id: parentId });
         setItems(sortContentItems(result.items ?? [], true));
@@ -211,7 +211,7 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
       setSelectedClass(null);
       setNextClass(null);
       setVideoUrl('');
-      setResources({ pdfs: [], quizzes: [] });
+      setResources({ pdfs: [], quizzes: [], extras: [] });
       setError('');
       return;
     }
@@ -247,21 +247,25 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
   }, [resourceKind, selectedClass, htmlVideoUrl, history, goBack, onExit, htmlBatch]);
 
   const heading = selectedClass ? selectedClass.title : level[0].toUpperCase() + level.slice(1);
-  const resourceCard = (item: ContentItem, kind: 'pdf' | 'quiz') => (
-    <TouchableOpacity
-      key={item.id}
-      activeOpacity={0.85}
-      onPress={() => openMedia(kind, item.id, item.title)}
-      disabled={openingMedia === item.id}
-      style={{ minHeight: 58, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, borderRadius: 14, paddingHorizontal: 14, marginBottom: 9, flexDirection: 'row', alignItems: 'center' }}
-    >
-      <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: colors.blue + '18', alignItems: 'center', justifyContent: 'center' }}>
-        <Text style={{ color: colors.blue, fontWeight: '900' }}>{kind === 'pdf' ? 'PDF' : '?'}</Text>
-      </View>
-      <Text style={{ color: colors.text, fontSize: 13, fontWeight: '700', flex: 1, marginLeft: 11 }}>{item.title}</Text>
-      {openingMedia === item.id ? <ActivityIndicator color={colors.blue} /> : <Text style={{ color: colors.muted, fontSize: 18 }}>›</Text>}
-    </TouchableOpacity>
-  );
+  const resourceCard = (item: ContentItem, kind?: 'pdf' | 'quiz') => {
+    const itemKind = String(kind ?? item.node_type ?? '');
+    const icon = itemKind === 'pdf' ? 'PDF' : itemKind === 'quiz' ? '?' : itemKind === 'video' ? '▶' : '▤';
+    return (
+      <TouchableOpacity
+        key={item.id}
+        activeOpacity={0.85}
+        onPress={() => kind ? openMedia(kind, item.id, item.title) : openItem(item)}
+        disabled={openingMedia === item.id}
+        style={{ minHeight: 58, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, borderRadius: 14, paddingHorizontal: 14, marginBottom: 9, flexDirection: 'row', alignItems: 'center' }}
+      >
+        <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: colors.blue + '18', alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ color: colors.blue, fontWeight: '900' }}>{icon}</Text>
+        </View>
+        <Text style={{ color: colors.text, fontSize: 13, fontWeight: '700', flex: 1, marginLeft: 11 }}>{item.title}</Text>
+        {openingMedia === item.id ? <ActivityIndicator color={colors.blue} /> : <Text style={{ color: colors.muted, fontSize: 18 }}>›</Text>}
+      </TouchableOpacity>
+    );
+  };
 
   return (
     <View style={{ flex: 1, minHeight: 0 }}>
@@ -356,6 +360,7 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
           {resources.quizzes.length ? resources.quizzes.map(item => resourceCard(item, 'quiz')) : (
             <Text style={{ color: colors.muted, fontSize: 12, marginBottom: 18 }}>No quizzes added yet.</Text>
           )}
+          {resources.extras.length ? <><Text style={{ color: colors.text, fontSize: 14, fontWeight: '900', marginTop: 10, marginBottom: 10 }}>More Parts</Text>{resources.extras.map(item => resourceCard(item))}</> : null}
         </ScrollView>
       ) : (
         <>
@@ -371,7 +376,7 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
                 style={{ minHeight: 60, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, borderRadius: 14, paddingHorizontal: 14, marginBottom: 9, flexDirection: 'row', alignItems: 'center' }}
               >
                 <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: colors.blue + '18', alignItems: 'center', justifyContent: 'center' }}>
-                  <Text style={{ color: colors.blue, fontWeight: '900' }}>{level === 'classes' ? '▶' : '▤'}</Text>
+                  <Text style={{ color: colors.blue, fontWeight: '900' }}>{item.node_type === 'video' ? '▶' : item.node_type === 'pdf' ? 'PDF' : item.node_type === 'quiz' ? '?' : '▤'}</Text>
                 </View>
                 <Text style={{ color: colors.text, fontSize: 13, fontWeight: '700', flex: 1, marginLeft: 11 }}>{item.title}</Text>
                 <Text style={{ color: colors.muted, fontSize: 18 }}>›</Text>
