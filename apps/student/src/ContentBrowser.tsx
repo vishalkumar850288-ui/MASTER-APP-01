@@ -10,7 +10,7 @@ import {
   loadHtmlBatch,
 } from './lib/masterApi';
 
-type Level = 'subjects' | 'chapters' | 'topics' | 'classes';
+type Level = 'subjects' | 'chapters' | 'topics' | 'classes' | 'folder';
 type Frame = { title: string; level: Level; parentId: string; items: ContentItem[] };
 type ClassResources = { pdfs: ContentItem[]; quizzes: ContentItem[] };
 
@@ -28,6 +28,7 @@ const nextLevel: Record<Level, Level | null> = {
   chapters: 'topics',
   topics: 'classes',
   classes: null,
+  folder: null,
 };
 
 const parentKey: Record<Level, 'batch_id' | 'subject_id' | 'chapter_id' | 'topic_id'> = {
@@ -39,7 +40,10 @@ const parentKey: Record<Level, 'batch_id' | 'subject_id' | 'chapter_id' | 'topic
 
 function sortContentItems(items: ContentItem[], byVideoOrder = false) {
   if (!byVideoOrder) return items;
-  return [...items].sort((a, b) => Number(a.series_no ?? 0) - Number(b.series_no ?? 0));
+  return [...items].sort((a, b) => Number(a.sort_order ?? a.series_no ?? 0) - Number(b.sort_order ?? b.series_no ?? 0));
+}
+function contentParentType(level: Level): string {
+  return level === 'subjects' ? 'batch' : level === 'chapters' ? 'subject' : level === 'topics' ? 'chapter' : level === 'classes' ? 'topic' : 'folder';
 }
 
 const HTML_VIDEO_CAPTURE_SCRIPT = `(function(){if(window.__masterMediaCaptureInstalled)return true;window.__masterMediaCaptureInstalled=true;const send=(type,url,title)=>{try{if(!url||!/^https?:/i.test(url))return;window.ReactNativeWebView.postMessage(JSON.stringify({type,url,title:title||document.title||'HTML Batch Media'}));}catch(e){}};const mediaUrl=v=>v.currentSrc||v.src||(v.querySelector('source')||{}).src||'';const scan=()=>{document.querySelectorAll('video').forEach(v=>{if(!v.dataset.masterCapture){v.dataset.masterCapture='1';v.addEventListener('play',()=>send('MASTER_VIDEO_SOURCE',mediaUrl(v),v.getAttribute('title')||v.getAttribute('aria-label')||document.title),true);v.addEventListener('loadedmetadata',()=>send('MASTER_VIDEO_SOURCE',mediaUrl(v),v.getAttribute('title')||document.title),{once:true});}const u=mediaUrl(v);if(u)send('MASTER_VIDEO_SOURCE',u,v.getAttribute('title')||document.title);});};document.addEventListener('click',e=>{const a=e.target&&e.target.closest?e.target.closest('a[href]'):null;if(!a)return;const u=a.href;if(/\\.pdf(?:$|[?#])/i.test(u)){e.preventDefault();e.stopPropagation();send('MASTER_PDF_SOURCE',u,a.textContent||document.title);return;}if(/\\.(mp4|m4v|mov|webm|m3u8)(?:$|[?#])/i.test(u)){e.preventDefault();send('MASTER_VIDEO_SOURCE',u,a.textContent||document.title);}},true);new MutationObserver(scan).observe(document.documentElement,{childList:true,subtree:true,attributes:true});scan();return true;})();`;
@@ -74,12 +78,11 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
     setRefreshing(true);
     try {
       if (selectedClass) {
-        const result = await loadProtectedContent(credentials, batchId, 'class_resources', { batch_id: batchId, class_id: selectedClass.id });
-        setResources({ pdfs: result.pdfs ?? [], quizzes: result.quizzes ?? [] });
+        const result = await loadProtectedContent(credentials, batchId, 'children', { parent_type: 'video', parent_id: selectedClass.id });
+        setResources({ pdfs: (result.items ?? []).filter(x => x.node_type === 'pdf'), quizzes: (result.items ?? []).filter(x => x.node_type === 'quiz') });
       } else {
-        const parent = { [parentKey[level]]: parentId } as { batch_id?: string; subject_id?: string; chapter_id?: string; topic_id?: string };
-        const result = await loadProtectedContent(credentials, batchId, level, { batch_id: batchId, ...parent });
-        setItems(sortContentItems(result.items ?? [], level === 'classes'));
+        const result = await loadProtectedContent(credentials, batchId, 'children', { parent_type: contentParentType(level), parent_id: parentId });
+        setItems(sortContentItems(result.items ?? [], true));
       }
       setError('');
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not refresh content.'); }
@@ -109,7 +112,7 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
         .finally(() => { if (active) { setHtmlLoading(false); setLoading(false); } });
       return () => { active = false; };
     }
-    loadProtectedContent(credentials, batchId, 'subjects', { batch_id: batchId })
+    loadProtectedContent(credentials, batchId, 'children', { parent_type: 'batch', parent_id: batchId })
       .then(result => { if (active) setItems(result.items ?? []); })
       .catch(reason => { if (active) setError(reason instanceof Error ? reason.message : 'Could not load subjects.'); })
       .finally(() => { if (active) setLoading(false); });
@@ -118,41 +121,34 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
 
   const openItem = async (item: ContentItem) => {
     if (!credentials) return;
-    if (level === 'classes') {
-      setLoading(true);
-      setError('');
+    const nodeType = String(item.node_type ?? '');
+    if (nodeType === 'video') {
+      setLoading(true); setError('');
       try {
-        const result = await loadProtectedContent(credentials, batchId, 'class_resources', { batch_id: batchId, class_id: item.id });
-        const classIndex = items.findIndex(entry => entry.id === item.id);
+        const result = await loadProtectedContent(credentials, batchId, 'children', { parent_type: 'video', parent_id: item.id });
         setSelectedClass(item);
-        setNextClass(classIndex >= 0 ? items[classIndex + 1] ?? null : null);
-        setResources({ pdfs: result.pdfs ?? [], quizzes: result.quizzes ?? [] });
-      } catch (reason) {
-        setError(reason instanceof Error ? reason.message : 'Could not load class resources.');
-      } finally {
-        setLoading(false);
-      }
+        const siblingVideos = items.filter(entry => entry.node_type === 'video');
+        const index = siblingVideos.findIndex(entry => entry.id === item.id);
+        setNextClass(index >= 0 ? siblingVideos[index + 1] ?? null : null);
+        setResources({ pdfs: (result.items ?? []).filter(x => x.node_type === 'pdf'), quizzes: (result.items ?? []).filter(x => x.node_type === 'quiz') });
+        setVideoUrl('');
+      } catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not load video details.'); }
+      finally { setLoading(false); }
       return;
     }
-
-    const target = nextLevel[level];
-    if (!target) return;
-    setLoading(true);
-    setError('');
-    try {
-      const parent = { [parentKey[target]]: item.id } as {
-        batch_id?: string; subject_id?: string; chapter_id?: string; topic_id?: string;
-      };
-      const result = await loadProtectedContent(credentials, batchId, target, { batch_id: batchId, ...parent });
-      setHistory(old => [...old, { title: level[0].toUpperCase() + level.slice(1), level, parentId, items }]);
-      setLevel(target);
-      setParentId(item.id);
-      setItems(sortContentItems(result.items ?? [], target === 'classes'));
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Could not load content.');
-    } finally {
-      setLoading(false);
+    if (nodeType === 'pdf' || nodeType === 'quiz') {
+      await openMedia(nodeType, item.id, item.title);
+      return;
     }
+    const target: Level | null = nodeType === 'folder' ? 'folder' : nextLevel[level];
+    if (!target || !['subject','chapter','topic','folder'].includes(nodeType)) return;
+    setLoading(true); setError('');
+    try {
+      const result = await loadProtectedContent(credentials, batchId, 'children', { parent_type: nodeType, parent_id: item.id });
+      setHistory(old => [...old, { title: level[0].toUpperCase() + level.slice(1), level, parentId, items }]);
+      setLevel(target); setParentId(item.id); setItems(sortContentItems(result.items ?? [], true));
+    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not load content.'); }
+    finally { setLoading(false); }
   };
 
   const openMedia = async (kind: 'video' | 'pdf' | 'quiz', id: string, title: string) => {
@@ -161,7 +157,7 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
     setError('');
     try {
       const result = await refreshProtectedMedia(credentials, batchId, kind, id);
-      if (!result.url) throw new Error('This media is not available yet.');
+      if (!result.url && !(kind === 'quiz' && result.quiz_html)) throw new Error('This media is not available yet.');
       if (kind === 'video') setVideoUrl(result.url);
       else {
         setResourceUrl(result.url);
@@ -170,9 +166,9 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
           // Fetch the signed HTML document as markup, then render it in a clean
           // WebView document. Some storage links label .html files as text/plain,
           // which makes WebView display the source instead of rendering it.
-          const response = await fetch(result.url);
-          if (!response.ok) throw new Error(`Quiz could not be loaded (HTTP ${response.status}).`);
-          const markup = await response.text();
+          const response = result.url ? await fetch(result.url) : null;
+          if (response && !response.ok) throw new Error(`Quiz could not be loaded (HTTP ${response.status}).`);
+          const markup = typeof result.quiz_html === 'string' && result.quiz_html ? result.quiz_html : response ? await response.text() : '';
           if (!markup.trim()) throw new Error('This quiz file is empty.');
           setResourceHtml(markup);
         } else {
@@ -195,13 +191,13 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
     try {
       const [media, result] = await Promise.all([
         refreshProtectedMedia(credentials, batchId, 'video', target.id),
-        loadProtectedContent(credentials, batchId, 'class_resources', { batch_id: batchId, class_id: target.id }),
+        loadProtectedContent(credentials, batchId, 'children', { parent_type: 'video', parent_id: target.id }),
       ]);
       if (!media.url) throw new Error('Next video is not available yet.');
       const classIndex = items.findIndex(entry => entry.id === target.id);
       setSelectedClass(target);
       setNextClass(classIndex >= 0 ? items[classIndex + 1] ?? null : null);
-      setResources({ pdfs: result.pdfs ?? [], quizzes: result.quizzes ?? [] });
+      setResources({ pdfs: (result.items ?? []).filter(x => x.node_type === 'pdf'), quizzes: (result.items ?? []).filter(x => x.node_type === 'quiz') });
       setVideoUrl(media.url);
     } catch (reason) {
       Alert.alert('Next video unavailable', reason instanceof Error ? reason.message : 'Please try again.');
@@ -236,7 +232,8 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (resourceKind || selectedClass || htmlVideoUrl || history.length > 0) { goBack(); return true; }
+      if (resourceKind) { const now = Date.now(); if (now - lastHtmlBackPress.current < 2200) { lastHtmlBackPress.current = 0; goBack(); } else { lastHtmlBackPress.current = now; if (Platform.OS === 'android') ToastAndroid.show('Press Back again to close this page', ToastAndroid.SHORT); else Alert.alert('Close page?', 'Press Back again to close this page.'); } return true; }
+      if (selectedClass || htmlVideoUrl || history.length > 0) { goBack(); return true; }
       if (htmlBatch) {
         const now = Date.now();
         if (now - lastHtmlBackPress.current < 2200) {
@@ -290,8 +287,14 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
         </View>
       ) : null}
 
-      {htmlBatch ? (
+      {resourceKind === 'pdf' ? (
+        <View style={{ flex: 1, minHeight: 360, borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card }}>
+          <View style={{ minHeight: 48, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: colors.border }}><Text numberOfLines={1} style={{ color: colors.text, fontWeight: '800', flex: 1 }}>{resourceTitle}</Text><TouchableOpacity onPress={goBack} style={{ padding: 8 }}><Text style={{ color: colors.blue, fontWeight: '800' }}>Close</Text></TouchableOpacity></View>
+          <WebView source={{ uri: resourceUrl }} originWhitelist={['https://*','http://*']} javaScriptEnabled domStorageEnabled allowsFullscreenVideo setSupportMultipleWindows={false} startInLoadingState style={{ flex: 1, backgroundColor: colors.card }} onError={() => Alert.alert('Unable to open PDF', 'This PDF could not be displayed inside MASTER.')} />
+        </View>
+      ) : htmlBatch ? (
         <View style={{ flex: 1, minHeight: 0, borderRadius: 14, overflow: 'hidden', backgroundColor: '#000' }}>
+          <View style={{ minHeight: 56, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderBottomWidth: 1, borderBottomColor: colors.border }}><Text style={{ color: colors.text, fontWeight: '900', fontSize: 17, flex: 1 }}>MASTER</Text><TouchableOpacity onPress={onExit} style={{ padding: 8 }}><Text style={{ color: colors.blue, fontWeight: '900' }}>Back</Text></TouchableOpacity></View>
           {htmlVideoUrl ? (
             <View style={{ flex: 1, minHeight: 0 }}>
               <View style={{ minHeight: 46, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card }}>
@@ -402,8 +405,8 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
         </>
       )}
       <Modal visible={resourceKind === 'quiz'} animationType="fade" onRequestClose={goBack} supportedOrientations={['portrait', 'landscape']} statusBarTranslucent>
-        <StatusBar hidden />
         <View style={{ flex: 1, backgroundColor: '#000' }}>
+          <View style={{ minHeight: 56, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card }}><Text style={{ color: colors.text, fontWeight: '900', fontSize: 17, flex: 1 }}>MASTER</Text><TouchableOpacity onPress={goBack} style={{ padding: 8 }}><Text style={{ color: colors.blue, fontWeight: '900' }}>Close</Text></TouchableOpacity></View>
           {resourceHtml ? (
             <WebView
               source={{ html: resourceHtml, baseUrl: resourceUrl }}
