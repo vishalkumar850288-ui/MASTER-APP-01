@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import ClassVideoPlayer from './ClassVideoPlayer';
 import { WebView } from 'react-native-webview';
-import { ActivityIndicator, Alert, BackHandler, Modal, Platform, RefreshControl, ScrollView, StatusBar, Text, ToastAndroid, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, BackHandler, Image, Modal, Platform, RefreshControl, ScrollView, Text, ToastAndroid, TouchableOpacity, View } from 'react-native';
 import {
   InstallationCredentials,
   ContentItem,
@@ -29,13 +29,6 @@ const nextLevel: Record<Level, Level | null> = {
   topics: 'classes',
   classes: null,
   folder: null,
-};
-
-const parentKey: Record<Level, 'batch_id' | 'subject_id' | 'chapter_id' | 'topic_id'> = {
-  subjects: 'batch_id',
-  chapters: 'subject_id',
-  topics: 'chapter_id',
-  classes: 'topic_id',
 };
 
 function sortContentItems(items: ContentItem[], byVideoOrder = false) {
@@ -138,7 +131,7 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
       return;
     }
     if (nodeType === 'pdf' || nodeType === 'quiz') {
-      await openMedia(nodeType, item.id, item.title);
+      await openMedia(nodeType as 'video' | 'pdf' | 'quiz', item.id, item.title);
       return;
     }
     const target: Level | null = nodeType === 'folder' ? 'folder' : nextLevel[level];
@@ -295,7 +288,7 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
         </View>
       ) : htmlBatch ? (
         <View style={{ flex: 1, minHeight: 0, borderRadius: 14, overflow: 'hidden', backgroundColor: '#000' }}>
-          <View style={{ minHeight: 56, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderBottomWidth: 1, borderBottomColor: colors.border }}><Text style={{ color: colors.text, fontWeight: '900', fontSize: 17, flex: 1 }}>MASTER</Text><TouchableOpacity onPress={onExit} style={{ padding: 8 }}><Text style={{ color: colors.blue, fontWeight: '900' }}>Back</Text></TouchableOpacity></View>
+          <View style={{ minHeight: 56, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderBottomWidth: 1, borderBottomColor: colors.border }}><Image source={require('../assets/master-logo.jpg')} style={{ width: 30, height: 30 }} resizeMode="contain"/><Text style={{ color: colors.text, fontWeight: '900', fontSize: 17, flex: 1, marginLeft: 8 }}>MASTER</Text><TouchableOpacity onPress={onExit} style={{ padding: 8 }}><Text style={{ color: colors.blue, fontWeight: '900' }}>Back</Text></TouchableOpacity></View>
           {htmlVideoUrl ? (
             <View style={{ flex: 1, minHeight: 0 }}>
               <View style={{ minHeight: 46, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card }}>
@@ -405,9 +398,9 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
           </ScrollView>
         </>
       )}
-      <Modal visible={resourceKind === 'quiz'} animationType="fade" onRequestClose={goBack} supportedOrientations={['portrait', 'landscape']} statusBarTranslucent>
+      <Modal visible={resourceKind === 'quiz'} animationType="fade" onRequestClose={() => { const now = Date.now(); if (now - lastResourceBackPress.current < 2200) { lastResourceBackPress.current = 0; goBack(); } else { lastResourceBackPress.current = now; if (Platform.OS === 'android') ToastAndroid.show('Press Back again to close this page', ToastAndroid.SHORT); else Alert.alert('Close page?', 'Press Back again to close this page.'); } }} supportedOrientations={['portrait', 'landscape']} statusBarTranslucent>
         <View style={{ flex: 1, backgroundColor: '#000' }}>
-          <View style={{ minHeight: 56, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card }}><Text style={{ color: colors.text, fontWeight: '900', fontSize: 17, flex: 1 }}>MASTER</Text><TouchableOpacity onPress={goBack} style={{ padding: 8 }}><Text style={{ color: colors.blue, fontWeight: '900' }}>Close</Text></TouchableOpacity></View>
+          <View style={{ minHeight: 56, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card }}><Image source={require('../assets/master-logo.jpg')} style={{ width: 30, height: 30 }} resizeMode="contain"/><Text style={{ color: colors.text, fontWeight: '900', fontSize: 17, flex: 1, marginLeft: 8 }}>MASTER</Text><TouchableOpacity onPress={goBack} style={{ padding: 8 }}><Text style={{ color: colors.blue, fontWeight: '900' }}>Close</Text></TouchableOpacity></View>
           {resourceHtml ? (
             <WebView
               source={{ html: resourceHtml, baseUrl: resourceUrl }}
