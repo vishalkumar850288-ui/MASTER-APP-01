@@ -63,7 +63,7 @@ function requireConfig() {
 }
 
 async function edge<T>(
-  functionName: 'master-access' | 'master-content' | 'master-html',
+  functionName: 'master-access' | 'master-content' | 'master-html' | 'master-notifications',
   payload: Record<string, unknown>,
 ): Promise<T> {
   requireConfig();
@@ -149,8 +149,8 @@ export function redeemAccessKey(credentials: InstallationCredentials, key: strin
 export function loadProtectedContent(
   credentials: InstallationCredentials,
   batchId: string,
-  action: 'subjects' | 'chapters' | 'topics' | 'classes' | 'class_resources',
-  parent: { batch_id?: string; subject_id?: string; chapter_id?: string; topic_id?: string; class_id?: string },
+  action: 'children' | 'subjects' | 'chapters' | 'topics' | 'classes' | 'class_resources',
+  parent: { batch_id?: string; subject_id?: string; chapter_id?: string; topic_id?: string; class_id?: string; parent_type?: string; parent_id?: string },
 ) {
   return edge<{ ok: true; items?: ContentItem[]; pdfs?: ContentItem[]; quizzes?: ContentItem[]; access: AccessStatus }>(
     'master-content',
@@ -178,7 +178,7 @@ export function refreshProtectedMedia(
       install_token: credentials.installToken,
       batch_id: batchId,
       media_type: mediaType,
-      ...(mediaType === 'video' ? { class_id: id } : { resource_id: id }),
+      node_id: id,
     },
   );
 }
@@ -215,18 +215,21 @@ export type MasterNotification = {
   body: string;
   published_at: string;
   created_at: string;
+  is_read?: boolean;
 };
 
-export async function loadNotifications(): Promise<MasterNotification[]> {
-  requireConfig();
-  const { data, error } = await supabase!
-    .from('notifications')
-    .select('id,title,body,published_at,created_at')
-    .eq('is_active', true)
-    .lte('published_at', new Date().toISOString())
-    .order('published_at', { ascending: false });
-  if (error) throw new Error(error.message);
-  return (data ?? []) as MasterNotification[];
+export async function loadNotifications(credentials: InstallationCredentials): Promise<MasterNotification[]> {
+  const result = await edge<{ ok: true; items?: MasterNotification[] }>('master-notifications', {
+    action: 'list', install_id: credentials.installId, install_token: credentials.installToken,
+  });
+  return result.items ?? [];
+}
+
+export async function markNotificationRead(credentials: InstallationCredentials, notificationId: string): Promise<void> {
+  await edge<{ ok: true }>('master-notifications', {
+    action: 'mark_read', install_id: credentials.installId, install_token: credentials.installToken,
+    notification_id: notificationId,
+  });
 }
 
 
