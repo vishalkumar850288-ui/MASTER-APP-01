@@ -224,27 +224,40 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
     setError('');
   }, [resourceKind, selectedClass, history, htmlVideoUrl, onExit]);
 
+  const requestResourceClose = useCallback(() => {
+    const now = Date.now();
+    if (now - lastResourceBackPress.current < 2200) {
+      lastResourceBackPress.current = 0;
+      goBack();
+    } else {
+      lastResourceBackPress.current = now;
+      if (Platform.OS === 'android') ToastAndroid.show('Press Back again to close this page', ToastAndroid.SHORT);
+      else Alert.alert('Close page?', 'Press Back again to close this page.');
+    }
+  }, [goBack]);
+
+  const requestHtmlExit = useCallback(() => {
+    const now = Date.now();
+    if (now - lastHtmlBackPress.current < 2200) {
+      lastHtmlBackPress.current = 0;
+      onExit();
+    } else {
+      lastHtmlBackPress.current = now;
+      if (Platform.OS === 'android') ToastAndroid.show('Press Back again to exit this HTML batch', ToastAndroid.SHORT);
+      else Alert.alert('Exit HTML batch?', 'Press Back again to exit.');
+    }
+  }, [onExit]);
+
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (resourceKind) { const now = Date.now(); if (now - lastResourceBackPress.current < 2200) { lastResourceBackPress.current = 0; goBack(); } else { lastResourceBackPress.current = now; if (Platform.OS === 'android') ToastAndroid.show('Press Back again to close this page', ToastAndroid.SHORT); else Alert.alert('Close page?', 'Press Back again to close this page.'); } return true; }
+      if (resourceKind) { requestResourceClose(); return true; }
       if (selectedClass || htmlVideoUrl || history.length > 0) { goBack(); return true; }
-      if (htmlBatch) {
-        const now = Date.now();
-        if (now - lastHtmlBackPress.current < 2200) {
-          lastHtmlBackPress.current = 0;
-          onExit();
-        } else {
-          lastHtmlBackPress.current = now;
-          if (Platform.OS === 'android') ToastAndroid.show('Press Back again to exit this HTML batch', ToastAndroid.SHORT);
-          else Alert.alert('Exit HTML batch?', 'Press Back again to exit.');
-        }
-        return true;
-      }
+      if (htmlBatch) { requestHtmlExit(); return true; }
       onExit();
       return true;
     });
     return () => subscription.remove();
-  }, [resourceKind, selectedClass, htmlVideoUrl, history, goBack, onExit, htmlBatch]);
+  }, [resourceKind, selectedClass, htmlVideoUrl, history, goBack, onExit, htmlBatch, requestResourceClose, requestHtmlExit]);
 
   const heading = selectedClass ? selectedClass.title : level[0].toUpperCase() + level.slice(1);
   const resourceCard = (item: ContentItem, kind?: 'pdf' | 'quiz') => {
@@ -288,12 +301,12 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
       {resourceKind === 'pdf' ? (
         <View style={{ flex: 1, minHeight: 360, borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card }}>
           {htmlBatch ? <View style={{ minHeight: 56, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderBottomWidth: 1, borderBottomColor: colors.border }}><Image source={require('../assets/master-logo.jpg')} style={{ width: 30, height: 30 }} resizeMode="contain"/><Text style={{ color: colors.text, fontWeight: '900', fontSize: 17, marginLeft: 8 }}>MASTER</Text></View> : null}
-          <View style={{ minHeight: 48, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: colors.border }}><Text numberOfLines={1} style={{ color: colors.text, fontWeight: '800', flex: 1 }}>{resourceTitle}</Text><TouchableOpacity onPress={goBack} style={{ padding: 8 }}><Text style={{ color: colors.blue, fontWeight: '800' }}>Close</Text></TouchableOpacity></View>
+          <View style={{ minHeight: 48, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: colors.border }}><Text numberOfLines={1} style={{ color: colors.text, fontWeight: '800', flex: 1 }}>{resourceTitle}</Text><TouchableOpacity onPress={requestResourceClose} style={{ padding: 8 }}><Text style={{ color: colors.blue, fontWeight: '800' }}>Back</Text></TouchableOpacity></View>
           <WebView source={{ uri: resourceUrl }} originWhitelist={['https://*','http://*']} javaScriptEnabled domStorageEnabled allowsFullscreenVideo setSupportMultipleWindows={false} startInLoadingState style={{ flex: 1, backgroundColor: colors.card }} onError={() => Alert.alert('Unable to open PDF', 'This PDF could not be displayed inside MASTER.')} />
         </View>
       ) : htmlBatch ? (
         <View style={{ flex: 1, minHeight: 0, borderRadius: 14, overflow: 'hidden', backgroundColor: '#000' }}>
-          <View style={{ minHeight: 56, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderBottomWidth: 1, borderBottomColor: colors.border }}><Image source={require('../assets/master-logo.jpg')} style={{ width: 30, height: 30 }} resizeMode="contain"/><Text style={{ color: colors.text, fontWeight: '900', fontSize: 17, flex: 1, marginLeft: 8 }}>MASTER</Text><TouchableOpacity onPress={() => { const now = Date.now(); if (now - lastHtmlBackPress.current < 2200) { lastHtmlBackPress.current = 0; onExit(); } else { lastHtmlBackPress.current = now; if (Platform.OS === 'android') ToastAndroid.show('Press Back again to exit this HTML batch', ToastAndroid.SHORT); else Alert.alert('Exit HTML batch?', 'Press Back again to exit.'); } }} style={{ padding: 8 }}><Text style={{ color: colors.blue, fontWeight: '900' }}>Back</Text></TouchableOpacity></View>
+          <View style={{ minHeight: 56, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderBottomWidth: 1, borderBottomColor: colors.border }}><Image source={require('../assets/master-logo.jpg')} style={{ width: 30, height: 30 }} resizeMode="contain"/><Text style={{ color: colors.text, fontWeight: '900', fontSize: 17, flex: 1, marginLeft: 8 }}>MASTER</Text><TouchableOpacity onPress={requestHtmlExit} style={{ padding: 8 }}><Text style={{ color: colors.blue, fontWeight: '900' }}>Back</Text></TouchableOpacity></View>
           {htmlVideoUrl ? (
             <View style={{ flex: 1, minHeight: 0 }}>
               <View style={{ minHeight: 46, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card }}>
@@ -385,7 +398,7 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
           </ScrollView>
         </>
       )}
-      <Modal visible={resourceKind === 'quiz'} animationType="fade" onRequestClose={() => { const now = Date.now(); if (now - lastResourceBackPress.current < 2200) { lastResourceBackPress.current = 0; goBack(); } else { lastResourceBackPress.current = now; if (Platform.OS === 'android') ToastAndroid.show('Press Back again to close this page', ToastAndroid.SHORT); else Alert.alert('Close page?', 'Press Back again to close this page.'); } }} supportedOrientations={['portrait', 'landscape']} statusBarTranslucent>
+      <Modal visible={resourceKind === 'quiz'} animationType="fade" onRequestClose={requestResourceClose} supportedOrientations={['portrait', 'landscape']} statusBarTranslucent>
         <View style={{ flex: 1, backgroundColor: '#000' }}>
           <View style={{ minHeight: 56, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card }}><Image source={require('../assets/master-logo.jpg')} style={{ width: 30, height: 30 }} resizeMode="contain"/><Text style={{ color: colors.text, fontWeight: '900', fontSize: 17, flex: 1, marginLeft: 8 }}>MASTER</Text><TouchableOpacity onPress={goBack} style={{ padding: 8 }}><Text style={{ color: colors.blue, fontWeight: '900' }}>Close</Text></TouchableOpacity></View>
           {resourceHtml ? (
