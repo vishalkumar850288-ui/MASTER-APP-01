@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  Alert, AppState, BackHandler, ScrollView, RefreshControl, StatusBar, StyleSheet, Text, TextInput, Image, useWindowDimensions,
+  Alert, AppState, BackHandler, ScrollView, RefreshControl, StatusBar, StyleSheet, Text, TextInput, Image, useWindowDimensions, ToastAndroid,
   TouchableOpacity, View, Platform, Linking, Modal, Share,
 } from 'react-native';
 import { WebView } from 'react-native-webview';
@@ -64,6 +64,18 @@ function MasterApp() {
   const [offlineVideos, setOfflineVideos] = useState<OfflineVideo[]>([]);
   const [offlinePlaying, setOfflinePlaying] = useState<OfflineVideo | null>(null);
   const accessCheckRef = useRef<Promise<boolean> | null>(null);
+  const htmlBatchBackPressRef = useRef(0);
+  const requestHtmlBatchExit = useCallback(() => {
+    const now = Date.now();
+    if (now - htmlBatchBackPressRef.current < 2200) {
+      htmlBatchBackPressRef.current = 0;
+      setSelected(null);
+    } else {
+      htmlBatchBackPressRef.current = now;
+      if (Platform.OS === 'android') ToastAndroid.show('HTML Batch बंद करने के लिए Back फिर से दबाएँ', ToastAndroid.SHORT);
+      else Alert.alert('Exit HTML Batch?', 'Press Back again to exit this HTML batch.');
+    }
+  }, []);
 
   const verifyCurrentAccess = useCallback(async (): Promise<boolean> => {
     if (!installation) return false;
@@ -636,7 +648,7 @@ function MasterApp() {
         presentationStyle="fullScreen"
         statusBarTranslucent
         navigationBarTranslucent
-        onRequestClose={() => setSelected(null)}
+        onRequestClose={requestHtmlBatchExit}
       >
         <View style={{ flex: 1, width: '100%', height: '100%', backgroundColor: '#000' }}>
           <StatusBar hidden />
