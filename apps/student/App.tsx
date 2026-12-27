@@ -544,12 +544,12 @@ function MasterApp() {
             {!homeLoading && categories.length === 0 ? <Text style={[styles.empty,{color:c.muted}]}>{homeError || 'No categories available yet.'}</Text> : null}
             <View style={styles.categoryGrid}>
               {categories.map(category => {
-                const firstBatch = batches.find(batch => batch.category_id === category.id && !!batch.banner_url);
+                const categoryThumbnail = category.thumbnail_url;
                 const count = batches.filter(batch => batch.category_id === category.id).length;
                 return (
                   <TouchableOpacity key={category.id} activeOpacity={0.88} onPress={() => { setSelectedCategoryId(category.id); setCatalogPage('category'); }} style={[styles.categoryTile, { backgroundColor: c.card, borderColor: c.border }]}>
                     <View style={[styles.categoryImage, { backgroundColor: dark ? '#183C70' : '#E8F1FF' }]}>
-                      {firstBatch?.banner_url ? <Image source={{ uri: firstBatch.banner_url }} style={StyleSheet.absoluteFillObject} resizeMode="cover" /> : <Text style={{ color: c.blue, fontSize: 34, fontWeight: '900' }}>▤</Text>}
+                      {categoryThumbnail ? <Image source={{ uri: categoryThumbnail }} style={StyleSheet.absoluteFillObject} resizeMode="cover" /> : <Text style={{ color: c.blue, fontSize: 34, fontWeight: '900' }}>▤</Text>}
                     </View>
                     <Text numberOfLines={2} style={[styles.categoryTitle, { color: c.text }]}>{category.name}</Text>
                     <Text style={{ color: c.muted, fontSize: 10 }}>{count} {count === 1 ? 'Batch' : 'Batches'}</Text>
