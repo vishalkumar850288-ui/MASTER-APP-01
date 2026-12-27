@@ -6,7 +6,7 @@ import {
 } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { loadHomeData, loadNotifications, getAccessStatus, checkPlatformAccess, redeemAccessKey, getAdminPanelUrl, getGenerateKeyUrl, markNotificationRead, AccessStatus, HomeBatch, HomeCategory, HomePlatform, InstallationCredentials, MasterNotification } from './src/lib/masterApi';
+import { loadHomeData, loadNotifications, getAccessStatus, checkPlatformAccess, redeemAccessKey, getAdminPanelUrl, getGenerateKeyUrl, markNotificationRead, loadAppMenuConfig, AccessStatus, HomeBatch, HomeCategory, HomePlatform, InstallationCredentials, MasterNotification, AppMenuButton, AppInfoPage } from './src/lib/masterApi';
 import { ensureInstallationRegistered } from './src/lib/installation';
 import ContentBrowser from './src/ContentBrowser';
 import ClassVideoPlayer from './src/ClassVideoPlayer';
@@ -69,6 +69,8 @@ function MasterApp() {
   const [categories, setCategories] = useState<HomeCategory[]>([]);
   const [batches, setBatches] = useState<HomeBatch[]>([]);
   const [platforms, setPlatforms] = useState<HomePlatform[]>([]);
+  const [appMenuButtons, setAppMenuButtons] = useState<AppMenuButton[]>([]);
+  const [appInfoPages, setAppInfoPages] = useState<AppInfoPage[]>([]);
   const [notifications, setNotifications] = useState<MasterNotification[]>([]);
   const [notificationsLoading, setNotificationsLoading] = useState(true);
   const [notificationsError, setNotificationsError] = useState('');
@@ -195,6 +197,7 @@ function MasterApp() {
   }, [tab, installation]);
   useEffect(() => {
     let active = true;
+    loadAppMenuConfig().then(config => { if (active) { setAppMenuButtons(config.buttons); setAppInfoPages(config.pages); } }).catch(() => undefined);
     loadHomeData().then(data => {
       if (active) { setCategories(data.categories); setBatches(data.batches); setPlatforms(data.platforms); setHomeError(''); }
     }).catch(error => {
@@ -229,7 +232,8 @@ function MasterApp() {
   const refreshAll = async () => {
     setRefreshing(true);
     try {
-      const data = await loadHomeData();
+      const [data, menuConfig] = await Promise.all([loadHomeData(), loadAppMenuConfig()]);
+      setAppMenuButtons(menuConfig.buttons); setAppInfoPages(menuConfig.pages);
       setCategories(data.categories); setBatches(data.batches); setPlatforms(data.platforms); setHomeError('');
       try {
         const items = installation ? await loadNotifications(installation) : [];
@@ -503,23 +507,36 @@ function MasterApp() {
         <View style={styles.menuBackdrop}>
           <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={() => setMenuOpen(false)} />
           <View style={[styles.menu, { backgroundColor: c.card, borderColor: c.border }]}>
-          {['Change Theme', 'Saved Items', 'Notifications', 'Admin Panel', 'Share App', 'Support', 'About MASTER'].filter(label => label !== 'Saved Items' || hasSavedAccess).map(label => (
-            <TouchableOpacity key={label} onPress={async () => {
+          {[
+            { id: 'theme', label: 'Change Theme', system: true },
+            ...(hasSavedAccess ? [{ id: 'saved', label: 'Saved Items', system: true }] : []),
+            { id: 'notifications', label: 'Notifications', system: true },
+            { id: 'admin', label: 'Admin Panel', system: true },
+            ...appMenuButtons.map(button => ({ id: button.id, label: button.text, button, system: false })),
+          ].map(item => (
+            <TouchableOpacity key={item.id} onPress={async () => {
               setMenuOpen(false);
-              if (label === 'Change Theme') setThemeOverride(dark ? 'light' : 'dark');
-              if (label === 'Saved Items') void openSavedItems();
-              if (label === 'Admin Panel') { try { const url = await getAdminPanelUrl(); if (!url) { Alert.alert('Admin Panel not ready', 'Admin website link is not configured yet.'); return; } await Linking.openURL(url); } catch (error) { Alert.alert('Could not open Admin Panel', error instanceof Error ? error.message : 'Please try again.'); } }
-              if (label === 'Support') Alert.alert('MASTER Support', 'Choose a support channel', [
-                { text: 'WhatsApp Channel', onPress: () => Linking.openURL('https://whatsapp.com/channel/0029VbDhCb617EmrsE2wyX1U').catch(() => Alert.alert('Unable to open link', 'Please try again.')) },
-                { text: 'Telegram Channel', onPress: () => Linking.openURL('https://t.me/master_mind_batch').catch(() => Alert.alert('Unable to open link', 'Please try again.')) },
-                { text: 'Telegram Support Bot', onPress: () => Linking.openURL('https://t.me/masersupportbot').catch(() => Alert.alert('Unable to open link', 'Please try again.')) },
-                { text: 'Cancel', style: 'cancel' },
-              ]);
-              if (label === 'Share App') { try { await Share.share({ message: 'Learn with MASTER. Open the MASTER app to explore batches, platforms and classes.' }); } catch (error) { Alert.alert('Share failed', error instanceof Error ? error.message : 'Please try again.'); } }
-              if (label === 'Notifications') void openNotifications();
-              if (label === 'About MASTER') Alert.alert('About MASTER', 'MASTER • Learn with clarity');
+              if (item.id === 'theme') { setThemeOverride(dark ? 'light' : 'dark'); return; }
+              if (item.id === 'saved') { void openSavedItems(); return; }
+              if (item.id === 'notifications') { void openNotifications(); return; }
+              if (item.id === 'admin') { try { const url = await getAdminPanelUrl(); if (!url) { Alert.alert('Admin Panel not ready', 'Admin website link is not configured yet.'); return; } await Linking.openURL(url); } catch (error) { Alert.alert('Could not open Admin Panel', error instanceof Error ? error.message : 'Please try again.'); } return; }
+              const button = item.button;
+              if (!button) return;
+              const label = button.text.trim().toLowerCase();
+              const icon = String(button.icon || '').toLowerCase();
+              if (icon === 'share' || label.includes('share')) {
+                try { const message = [button.text, button.url].filter(Boolean).join('\n'); await Share.share({ message }); }
+                catch (error) { Alert.alert('Share failed', error instanceof Error ? error.message : 'Please try again.'); }
+                return;
+              }
+              if (icon === 'about' || label.includes('about')) {
+                const page = appInfoPages.find(p => p.slug === 'about-master' || p.slug === 'about');
+                Alert.alert(page?.title || button.text, page?.body || 'MASTER • Learn with clarity', [{ text: 'Close' }, ...(button.url ? [{ text: 'Open link', onPress: () => Linking.openURL(button.url).catch(() => Alert.alert('Unable to open link', 'Please try again.')) }] : [])]);
+                return;
+              }
+              if (button.url) { try { await Linking.openURL(button.url); } catch (error) { Alert.alert('Unable to open link', error instanceof Error ? error.message : 'Please try again.'); } }
             }} style={styles.menuRow}>
-              <Text style={{ color: c.text, fontSize: 14 }}>{label}</Text><Text style={{ color: c.muted }}>›</Text>
+              <Text style={{ color: c.text, fontSize: 14 }}>{item.label}</Text><Text style={{ color: c.muted }}>›</Text>
             </TouchableOpacity>
           ))}
           </View>
