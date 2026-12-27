@@ -558,7 +558,8 @@ function MasterApp() {
             {!homeLoading && categories.length === 0 ? <Text style={[styles.empty,{color:c.muted}]}>{homeError || 'No categories available yet.'}</Text> : null}
             <View style={styles.categoryGrid}>
               {categories.map(category => {
-                const categoryThumbnail = category.thumbnail_url;
+                const firstBatch = batches.find(batch => batch.category_id === category.id && !!batch.banner_url);
+                const categoryThumbnail = category.thumbnail_url || firstBatch?.banner_url || null;
                 const count = batches.filter(batch => batch.category_id === category.id).length;
                 return (
                   <TouchableOpacity key={category.id} activeOpacity={0.88} onPress={() => { setSelectedCategoryId(category.id); setCatalogPage('category'); }} style={[styles.categoryTile, { backgroundColor: c.card, borderColor: c.border }]}>
@@ -729,7 +730,7 @@ function MasterApp() {
                 </View>
                 <View style={{ flex: 1, minHeight: 0 }}>
                   <WebView source={{ uri: safeUrl }} style={[StyleSheet.absoluteFillObject, { backgroundColor: c.bg, opacity: platformVideoUrl || platformPdfUrl ? 0 : 1 }]} originWhitelist={['https://*','http://*']} javaScriptEnabled domStorageEnabled sharedCookiesEnabled setSupportMultipleWindows={false} allowsFullscreenVideo allowsInlineMediaPlayback mediaPlaybackRequiresUserAction={false} mixedContentMode="compatibility" startInLoadingState
-                    injectedJavaScript={PLATFORM_MEDIA_CAPTURE_SCRIPT} injectedJavaScriptForMainFrameOnly={false}
+                    injectedJavaScriptBeforeContentLoaded={PLATFORM_MEDIA_CAPTURE_SCRIPT} injectedJavaScript={PLATFORM_MEDIA_CAPTURE_SCRIPT} injectedJavaScriptForMainFrameOnly={false}
                     onMessage={event => { try { const message = JSON.parse(event.nativeEvent.data); if (typeof message.url === 'string' && /^https?:\/\//i.test(message.url)) { if (message.type === 'MASTER_VIDEO_SOURCE') { setPlatformVideoCandidate(message.url); setPlatformVideoTitle(typeof message.title === 'string' ? message.title : 'Platform Video'); setPlatformVideoPromptVisible(true); } else if (message.type === 'MASTER_PDF_SOURCE') { setPlatformVideoPromptVisible(false); setPlatformPdfUrl(message.url); setPlatformPdfTitle(typeof message.title === 'string' ? message.title : 'Platform PDF'); } } } catch { /* Ignore unrelated page messages. */ } }}
                     onShouldStartLoadWithRequest={request => { const cleanUrl = request.url.toLowerCase().split('#')[0].split('?')[0]; if (cleanUrl.endsWith('.pdf') && !request.url.includes('docs.google.com/gview')) { setPlatformVideoPromptVisible(false); setPlatformPdfUrl(request.url); setPlatformPdfTitle(request.url.split('/').pop()?.split(/[?#]/)[0] || 'Platform PDF'); return false; } if (['.mp4','.m4v','.mov','.webm','.m3u8'].some(ext => cleanUrl.endsWith(ext))) { setPlatformVideoCandidate(request.url); setPlatformVideoTitle(request.url.split('/').pop()?.split(/[?#]/)[0] || 'Platform Video'); setPlatformVideoPromptVisible(true); return false; } return true; }}
                     renderLoading={() => <View style={[styles.webLoading, { backgroundColor: c.card }]}><Text style={{ color: c.muted }}>Opening platform…</Text></View>}
