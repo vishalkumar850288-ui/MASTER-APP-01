@@ -531,7 +531,7 @@ function MasterApp() {
               }
               if (icon === 'about' || label.includes('about')) {
                 const page = appInfoPages.find(p => p.slug === 'about-master' || p.slug === 'about');
-                Alert.alert(page?.title || button.text, page?.body || 'MASTER • Learn with clarity', [{ text: 'Close' }, ...(button.url ? [{ text: 'Open link', onPress: () => Linking.openURL(button.url).catch(() => Alert.alert('Unable to open link', 'Please try again.')) }] : [])]);
+                Alert.alert(page?.title || button.text, page?.body || 'MASTER • Learn with clarity');
                 return;
               }
               if (button.url) { try { await Linking.openURL(button.url); } catch (error) { Alert.alert('Unable to open link', error instanceof Error ? error.message : 'Please try again.'); } }
