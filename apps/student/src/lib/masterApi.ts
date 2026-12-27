@@ -47,6 +47,20 @@ export type HomePlatform = {
   sort_order: number;
 };
 
+export type AppMenuButton = { id:string; text:string; url:string; placement:string; icon:string|null; sort_order:number; is_active:boolean };
+export type AppInfoPage = { slug:string; title:string; body:string; is_active:boolean };
+
+export async function loadAppMenuConfig(): Promise<{buttons:AppMenuButton[]; pages:AppInfoPage[]}> {
+  requireConfig();
+  const [buttons,pages] = await Promise.all([
+    supabase!.from('app_buttons').select('id,text,url,placement,icon,sort_order,is_active').eq('is_active',true).eq('placement','menu').order('sort_order'),
+    supabase!.from('app_pages').select('slug,title,body,is_active').eq('is_active',true),
+  ]);
+  if(buttons.error) throw new Error(buttons.error.message);
+  if(pages.error) throw new Error(pages.error.message);
+  return {buttons:(buttons.data??[]) as AppMenuButton[],pages:(pages.data??[]) as AppInfoPage[]};
+}
+
 export type ContentItem = {
   id: string;
   title: string;
