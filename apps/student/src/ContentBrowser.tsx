@@ -282,13 +282,16 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
 
   return (
     <View style={{ flex: 1, minHeight: 0 }}>
-      {!htmlBatch ? <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
+      {!htmlBatch ? <View style={{ minHeight: 54, flexDirection: 'row', alignItems: 'center', marginBottom: 12, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card }}>
         {history.length > 0 || selectedClass ? (
-          <TouchableOpacity onPress={goBack} style={{ paddingRight: 14, paddingVertical: 8 }}>
-            <Text style={{ color: colors.blue, fontWeight: '800' }}>‹ Back</Text>
+          <TouchableOpacity onPress={goBack} accessibilityRole="button" accessibilityLabel="Go back in batch" style={{ minWidth: 52, minHeight: 42, justifyContent: 'center', paddingRight: 8 }}>
+            <Text style={{ color: colors.blue, fontWeight: '900', fontSize: 14 }}>‹ Back</Text>
           </TouchableOpacity>
-        ) : null}
-        <Text numberOfLines={1} style={{ color: colors.text, fontSize: 17, fontWeight: '900', flex: 1 }}>{heading}</Text>
+        ) : <View style={{ width: 38, height: 38, borderRadius: 11, backgroundColor: colors.blue + '18', alignItems: 'center', justifyContent: 'center', marginRight: 10 }}><Text style={{ color: colors.blue, fontWeight: '900', fontSize: 17 }}>M</Text></View>}
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text numberOfLines={1} style={{ color: colors.text, fontSize: 15, fontWeight: '900' }}>{heading}</Text>
+          <Text numberOfLines={1} style={{ color: colors.muted, fontSize: 10, marginTop: 2 }}>MASTER BATCH CONTENT</Text>
+        </View>
       </View> : null}
 
       {loading && !htmlBatch ? <ActivityIndicator color={colors.blue} style={{ marginVertical: 25 }} /> : null}
@@ -301,12 +304,12 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
       {resourceKind === 'pdf' ? (
         <View style={{ flex: 1, minHeight: 360, borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card }}>
           {htmlBatch ? <View style={{ minHeight: 56, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderBottomWidth: 1, borderBottomColor: colors.border }}><Image source={require('../assets/master-logo.jpg')} style={{ width: 30, height: 30 }} resizeMode="contain"/><Text style={{ color: colors.text, fontWeight: '900', fontSize: 17, marginLeft: 8 }}>MASTER</Text></View> : null}
-          <View style={{ minHeight: 48, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: colors.border }}><Text numberOfLines={1} style={{ color: colors.text, fontWeight: '800', flex: 1 }}>{resourceTitle}</Text><TouchableOpacity onPress={requestResourceClose} style={{ padding: 8 }}><Text style={{ color: colors.blue, fontWeight: '800' }}>Back</Text></TouchableOpacity></View>
+          <View style={{ minHeight: 50, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: colors.border, backgroundColor: colors.card }}><Text numberOfLines={1} style={{ color: colors.text, fontWeight: '900', flex: 1, minWidth: 0, marginRight: 8 }}>{resourceTitle}</Text><TouchableOpacity onPress={requestResourceClose} accessibilityRole="button" style={{ minWidth: 54, minHeight: 42, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 }}><Text style={{ color: colors.blue, fontWeight: '900' }}>Back</Text></TouchableOpacity></View>
           <WebView source={{ uri: resourceUrl }} originWhitelist={['https://*','http://*']} javaScriptEnabled domStorageEnabled allowsFullscreenVideo setSupportMultipleWindows={false} startInLoadingState style={{ flex: 1, backgroundColor: colors.card }} onError={() => Alert.alert('Unable to open PDF', 'This PDF could not be displayed inside MASTER.')} />
         </View>
       ) : htmlBatch ? (
         <View style={{ flex: 1, minHeight: 0, borderRadius: 14, overflow: 'hidden', backgroundColor: '#000' }}>
-          <View style={{ minHeight: 56, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderBottomWidth: 1, borderBottomColor: colors.border }}><Image source={require('../assets/master-logo.jpg')} style={{ width: 30, height: 30 }} resizeMode="contain"/><Text style={{ color: colors.text, fontWeight: '900', fontSize: 17, flex: 1, marginLeft: 8 }}>MASTER</Text><TouchableOpacity onPress={requestHtmlExit} style={{ padding: 8 }}><Text style={{ color: colors.blue, fontWeight: '900' }}>Back</Text></TouchableOpacity></View>
+          <View style={{ minHeight: 58, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderBottomWidth: 1, borderBottomColor: colors.border }}><Image source={require('../assets/master-logo.jpg')} style={{ width: 34, height: 34, flexShrink: 0 }} resizeMode="contain"/><View style={{ flex: 1, minWidth: 0, marginLeft: 9 }}><Text style={{ color: colors.text, fontWeight: '900', fontSize: 16 }}>MASTER</Text><Text style={{ color: colors.muted, fontSize: 9, marginTop: 1 }}>HTML BATCH</Text></View><TouchableOpacity onPress={requestHtmlExit} accessibilityRole="button" accessibilityLabel="Exit HTML batch" style={{ minWidth: 54, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 }}><Text style={{ color: colors.blue, fontWeight: '900' }}>Back</Text></TouchableOpacity></View>
           {htmlVideoUrl ? (
             <View style={{ flex: 1, minHeight: 0 }}>
               <View style={{ minHeight: 46, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card }}>
