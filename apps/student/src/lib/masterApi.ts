@@ -21,6 +21,7 @@ export type AccessStatus = {
 export type HomeCategory = {
   id: string;
   name: string;
+  thumbnail_url: string | null;
   sort_order: number;
 };
 
@@ -86,7 +87,7 @@ export async function loadHomeData() {
   requireConfig();
   const [categories, batches, platforms] = await Promise.all([
     supabase!.from('categories')
-      .select('id,name,sort_order')
+      .select('id,name,thumbnail_url,sort_order')
       .eq('is_active', true)
       .is('deleted_at', null)
       .order('sort_order'),
