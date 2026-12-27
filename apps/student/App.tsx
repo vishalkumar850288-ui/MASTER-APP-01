@@ -17,7 +17,19 @@ type Tab = 'Home' | 'Saved' | 'Validity' | 'Notifications';
 type Theme = 'light' | 'dark';
 type Tile = { id: string; title: string; subtitle: string; kind: 'batch' | 'platform'; tag?: string; categoryId?: string | null };
 
-const PLATFORM_MEDIA_CAPTURE_SCRIPT = `(function(){if(window.__masterPlatformCapture)return true;window.__masterPlatformCapture=true;const send=(type,url,title)=>{try{if(url&&/^https?:\\/\\//i.test(url))window.ReactNativeWebView.postMessage(JSON.stringify({type,url,title:title||document.title||'Platform media'}));}catch(e){}};const scan=()=>document.querySelectorAll('video').forEach(v=>{if(!v.dataset.masterPlatformCapture){v.dataset.masterPlatformCapture='1';v.addEventListener('play',()=>{const u=v.currentSrc||v.src||(v.querySelector('source')||{}).src||'';send('MASTER_VIDEO_SOURCE',u,v.getAttribute('title')||v.getAttribute('aria-label')||document.title);},true);}});document.addEventListener('click',e=>{const a=e.target&&e.target.closest?e.target.closest('a[href]'):null;if(!a)return;const u=a.href;if(/\\.pdf(?:$|[?#])/i.test(u)){e.preventDefault();e.stopPropagation();send('MASTER_PDF_SOURCE',u,a.textContent||document.title);return;}if(/\\.(mp4|m4v|mov|webm|m3u8)(?:$|[?#])/i.test(u)){e.preventDefault();e.stopPropagation();send('MASTER_VIDEO_SOURCE',u,a.textContent||document.title);}},true);new MutationObserver(scan).observe(document.documentElement,{childList:true,subtree:true,attributes:true});scan();return true;})();`;
+const PLATFORM_MEDIA_CAPTURE_SCRIPT = `(function(){
+if(window.__masterPlatformCaptureInstalled)return true;
+window.__masterPlatformCaptureInstalled=true;
+var sent=Object.create(null);
+function normalize(value){try{var u=new URL(value,location.href);return (u.protocol==='http:'||u.protocol==='https:')?u.href:'';}catch(e){return '';}}
+function send(type,value,title){var url=normalize(value);if(!url)return;var key=type+'|'+url;if(sent[key])return;sent[key]=true;try{if(window.ReactNativeWebView&&window.ReactNativeWebView.postMessage)window.ReactNativeWebView.postMessage(JSON.stringify({type:type,url:url,title:title||document.title||'Platform media'}));}catch(e){}}
+function inspectVideo(video){var source=video.currentSrc||video.src||((video.querySelector('source')||{}).src)||'';if(source)send('MASTER_VIDEO_SOURCE',source,video.getAttribute('title')||video.getAttribute('aria-label')||document.title);if(!video.dataset.masterPlatformCapture){video.dataset.masterPlatformCapture='1';['play','playing','loadedmetadata','canplay','durationchange'].forEach(function(name){video.addEventListener(name,function(){var current=video.currentSrc||video.src||((video.querySelector('source')||{}).src)||'';if(current)send('MASTER_VIDEO_SOURCE',current,video.getAttribute('title')||video.getAttribute('aria-label')||document.title);},true);});}}
+function scan(){try{document.querySelectorAll('video').forEach(inspectVideo);}catch(e){}try{performance.getEntriesByType('resource').forEach(function(entry){var url=normalize(entry.name);if(!url)return;var path=url.toLowerCase().split('#')[0].split('?')[0];if(path.endsWith('.m3u8')||path.endsWith('.mp4')||path.endsWith('.m4v')||path.endsWith('.webm'))send('MASTER_VIDEO_SOURCE',url,document.title||'Platform Video');});}catch(e){}}
+document.addEventListener('play',function(event){if(event.target&&String(event.target.tagName).toLowerCase()==='video')inspectVideo(event.target);},true);
+document.addEventListener('click',function(event){var target=event.target;var anchor=target&&target.closest?target.closest('a[href]'):null;if(!anchor)return;var url=normalize(anchor.href);if(!url)return;var path=url.toLowerCase().split('#')[0].split('?')[0];if(path.endsWith('.pdf')){event.preventDefault();event.stopPropagation();send('MASTER_PDF_SOURCE',url,anchor.textContent||document.title);return;}if(path.endsWith('.mp4')||path.endsWith('.m4v')||path.endsWith('.mov')||path.endsWith('.webm')||path.endsWith('.m3u8')){event.preventDefault();event.stopPropagation();send('MASTER_VIDEO_SOURCE',url,anchor.textContent||document.title);}},true);
+try{new MutationObserver(scan).observe(document.documentElement,{childList:true,subtree:true,attributes:true});}catch(e){}
+scan();setInterval(scan,1200);return true;
+})();`;
 
 function MasterApp() {
   const [themeOverride, setThemeOverride] = useState<Theme>('light');
@@ -39,6 +51,7 @@ function MasterApp() {
   const [platformVideoCandidate, setPlatformVideoCandidate] = useState('');
   const [platformVideoUrl, setPlatformVideoUrl] = useState('');
   const [platformVideoTitle, setPlatformVideoTitle] = useState('');
+  const [platformVideoPromptVisible, setPlatformVideoPromptVisible] = useState(false);
   const [platformPdfUrl, setPlatformPdfUrl] = useState('');
   const [platformPdfTitle, setPlatformPdfTitle] = useState('');
   const [openingPlatform, setOpeningPlatform] = useState(false);
@@ -116,6 +129,7 @@ function MasterApp() {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       if (menuOpen) { setMenuOpen(false); return true; }
       if (selected?.kind === 'platform') {
+        if (platformVideoPromptVisible) { setPlatformVideoPromptVisible(false); return true; }
         if (platformVideoUrl) { setPlatformVideoUrl(''); return true; }
         if (platformPdfUrl) { setPlatformPdfUrl(''); return true; }
         if (platformCanGoBack && platformWebViewRef.current) { platformWebViewRef.current.goBack(); return true; }
@@ -127,7 +141,7 @@ function MasterApp() {
       return false;
     });
     return () => subscription.remove();
-  }, [menuOpen, selected, platformCanGoBack, platformVideoUrl, platformPdfUrl, catalogPage, tab]);
+  }, [menuOpen, selected, platformCanGoBack, platformVideoUrl, platformPdfUrl, platformVideoPromptVisible, catalogPage, tab]);
   useEffect(() => {
     let active = true;
     AsyncStorage.getItem('master.saved-items.v1').then(raw => {
@@ -362,7 +376,7 @@ function MasterApp() {
       setAccessStatus(result);
       if (result.has_access) {
         setPlatformCanGoBack(false);
-        setPlatformVideoCandidate(''); setPlatformVideoUrl(''); setPlatformPdfUrl('');
+        setPlatformVideoCandidate(''); setPlatformVideoUrl(''); setPlatformVideoPromptVisible(false); setPlatformPdfUrl('');
         setSelected(item);
       } else {
         setTab('Validity');
@@ -716,13 +730,24 @@ function MasterApp() {
                 <View style={{ flex: 1, minHeight: 0 }}>
                   <WebView source={{ uri: safeUrl }} style={[StyleSheet.absoluteFillObject, { backgroundColor: c.bg, opacity: platformVideoUrl || platformPdfUrl ? 0 : 1 }]} originWhitelist={['https://*','http://*']} javaScriptEnabled domStorageEnabled sharedCookiesEnabled setSupportMultipleWindows={false} allowsFullscreenVideo allowsInlineMediaPlayback mediaPlaybackRequiresUserAction={false} mixedContentMode="compatibility" startInLoadingState
                     injectedJavaScript={PLATFORM_MEDIA_CAPTURE_SCRIPT} injectedJavaScriptForMainFrameOnly={false}
-                    onMessage={event => { try { const message = JSON.parse(event.nativeEvent.data); if (typeof message.url === 'string' && /^https?:\/\//i.test(message.url)) { if (message.type === 'MASTER_VIDEO_SOURCE') { setPlatformVideoCandidate(message.url); setPlatformVideoTitle(typeof message.title === 'string' ? message.title : 'Platform Video'); } else if (message.type === 'MASTER_PDF_SOURCE') { setPlatformPdfUrl(message.url); setPlatformPdfTitle(typeof message.title === 'string' ? message.title : 'Platform PDF'); } } } catch { /* Ignore unrelated page messages. */ } }}
-                    onShouldStartLoadWithRequest={request => { if (/\.pdf(?:$|[?#])/i.test(request.url) && !/docs\.google\.com\/gview/i.test(request.url)) { setPlatformPdfUrl(request.url); setPlatformPdfTitle(request.url.split('/').pop()?.split(/[?#]/)[0] || 'Platform PDF'); return false; } return true; }}
+                    onMessage={event => { try { const message = JSON.parse(event.nativeEvent.data); if (typeof message.url === 'string' && /^https?:\/\//i.test(message.url)) { if (message.type === 'MASTER_VIDEO_SOURCE') { setPlatformVideoCandidate(message.url); setPlatformVideoTitle(typeof message.title === 'string' ? message.title : 'Platform Video'); setPlatformVideoPromptVisible(true); } else if (message.type === 'MASTER_PDF_SOURCE') { setPlatformVideoPromptVisible(false); setPlatformPdfUrl(message.url); setPlatformPdfTitle(typeof message.title === 'string' ? message.title : 'Platform PDF'); } } } catch { /* Ignore unrelated page messages. */ } }}
+                    onShouldStartLoadWithRequest={request => { const cleanUrl = request.url.toLowerCase().split('#')[0].split('?')[0]; if (cleanUrl.endsWith('.pdf') && !request.url.includes('docs.google.com/gview')) { setPlatformVideoPromptVisible(false); setPlatformPdfUrl(request.url); setPlatformPdfTitle(request.url.split('/').pop()?.split(/[?#]/)[0] || 'Platform PDF'); return false; } if (['.mp4','.m4v','.mov','.webm','.m3u8'].some(ext => cleanUrl.endsWith(ext))) { setPlatformVideoCandidate(request.url); setPlatformVideoTitle(request.url.split('/').pop()?.split(/[?#]/)[0] || 'Platform Video'); setPlatformVideoPromptVisible(true); return false; } return true; }}
                     renderLoading={() => <View style={[styles.webLoading, { backgroundColor: c.card }]}><Text style={{ color: c.muted }}>Opening platform…</Text></View>}
-                    ref={platformWebViewRef} onNavigationStateChange={state => setPlatformCanGoBack(state.canGoBack)} onLoadStart={() => { setPlatformCanGoBack(false); setPlatformVideoCandidate(''); }}
+                    ref={platformWebViewRef} onNavigationStateChange={state => setPlatformCanGoBack(state.canGoBack)} onLoadStart={() => { setPlatformCanGoBack(false); setPlatformVideoCandidate(''); setPlatformVideoPromptVisible(false); }} onLoadEnd={() => platformWebViewRef.current?.injectJavaScript(PLATFORM_MEDIA_CAPTURE_SCRIPT)}
                     onError={() => Alert.alert('Platform unavailable', 'This website could not be opened. Please try again later.')}
                     onHttpError={() => Alert.alert('Website error', 'The platform website returned an error.')} />
-                  {!!platformVideoCandidate && !platformVideoUrl && !platformPdfUrl ? <TouchableOpacity accessibilityRole="button" accessibilityLabel="Open detected video in MASTER Player" onPress={() => { platformWebViewRef.current?.injectJavaScript('document.querySelectorAll("video").forEach(video => video.pause()); true;'); setPlatformVideoUrl(platformVideoCandidate); }} style={{ position: 'absolute', right: 14, bottom: 16, paddingHorizontal: 15, paddingVertical: 12, borderRadius: 24, backgroundColor: c.blue, elevation: 6 }}><Text style={{ color: '#fff', fontWeight: '900' }}>Open video in MASTER Player</Text></TouchableOpacity> : null}
+                  {!!platformVideoCandidate && !platformVideoUrl && !platformPdfUrl && !platformVideoPromptVisible ? <TouchableOpacity accessibilityRole="button" accessibilityLabel="Open detected video in MASTER Player" onPress={() => setPlatformVideoPromptVisible(true)} style={{ position: 'absolute', right: 14, bottom: 16, paddingHorizontal: 15, paddingVertical: 12, borderRadius: 22, backgroundColor: c.blue, elevation: 6 }}><Text style={{ color: '#fff', fontWeight: '900' }}>Open in MASTER Player</Text></TouchableOpacity> : null}
+                  <Modal visible={platformVideoPromptVisible && !!platformVideoCandidate && !platformVideoUrl && !platformPdfUrl} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setPlatformVideoPromptVisible(false)}>
+                    <View style={{ flex: 1, backgroundColor: '#00000088', justifyContent: 'center', padding: 22 }}>
+                      <View style={{ backgroundColor: c.card, borderColor: c.border, borderWidth: 1, borderRadius: 22, padding: 20, elevation: 14 }}>
+                        <Text style={{ color: c.blue, fontSize: 11, fontWeight: '900', letterSpacing: 1, marginBottom: 9 }}>MASTER VIDEO PLAYER</Text>
+                        <Text style={{ color: c.text, fontSize: 18, fontWeight: '900', marginBottom: 7 }}>Video detected</Text>
+                        <Text numberOfLines={2} style={{ color: c.muted, fontSize: 12, marginBottom: 17 }}>{platformVideoTitle || 'Platform Video'}</Text>
+                        <TouchableOpacity onPress={() => { const url = platformVideoCandidate; platformWebViewRef.current?.injectJavaScript('document.querySelectorAll("video").forEach(video => video.pause()); true;'); setPlatformVideoPromptVisible(false); setPlatformVideoUrl(url); }} style={{ minHeight: 48, borderRadius: 13, backgroundColor: c.blue, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontWeight: '900' }}>Play in MASTER Player</Text></TouchableOpacity>
+                        <TouchableOpacity onPress={() => setPlatformVideoPromptVisible(false)} style={{ minHeight: 44, marginTop: 8, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: c.muted, fontWeight: '800' }}>Continue on Website</Text></TouchableOpacity>
+                      </View>
+                    </View>
+                  </Modal>
                   {platformVideoUrl ? <View style={{ ...StyleSheet.absoluteFillObject, backgroundColor: c.bg }}>
                     <View style={{ minHeight: 46, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', backgroundColor: c.card, borderBottomWidth: 1, borderBottomColor: c.border }}><TouchableOpacity onPress={() => setPlatformVideoUrl('')} style={{ paddingVertical: 9, paddingRight: 12 }}><Text style={{ color: c.blue, fontWeight: '900' }}>‹ Platform</Text></TouchableOpacity><Text numberOfLines={1} style={{ color: c.text, fontWeight: '800', flex: 1 }}>{platformVideoTitle || 'Platform Video'}</Text></View>
                     <ScrollView contentContainerStyle={{ padding: 10, paddingBottom: 28 }}><ClassVideoPlayer uri={platformVideoUrl} title={platformVideoTitle || 'Platform Video'} colors={c} resumeKey={'platform:' + selected.id + ':' + platformVideoUrl} downloadId={'platform:' + selected.id + ':' + platformVideoUrl} /></ScrollView>
