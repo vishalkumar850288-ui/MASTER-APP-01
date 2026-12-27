@@ -754,7 +754,7 @@ function MasterApp() {
                     ref={platformWebViewRef} onNavigationStateChange={state => setPlatformCanGoBack(state.canGoBack)} onLoadStart={() => { setPlatformCanGoBack(false); setPlatformVideoCandidate(''); setPlatformVideoPromptVisible(false); }} onLoadEnd={() => platformWebViewRef.current?.injectJavaScript(PLATFORM_MEDIA_CAPTURE_SCRIPT)}
                     onError={() => Alert.alert('Platform unavailable', 'This website could not be opened. Please try again later.')}
                     onHttpError={() => Alert.alert('Website error', 'The platform website returned an error.')} />
-                  {!!platformVideoCandidate && !platformVideoUrl && !platformPdfUrl && !platformVideoPromptVisible ? <TouchableOpacity accessibilityRole="button" accessibilityLabel="Open detected video in MASTER Player" onPress={() => setPlatformVideoPromptVisible(true)} style={{ position: 'absolute', right: 14, bottom: 16, paddingHorizontal: 15, paddingVertical: 12, borderRadius: 22, backgroundColor: c.blue, elevation: 6 }}><Text style={{ color: '#fff', fontWeight: '900' }}>Open in MASTER Player</Text></TouchableOpacity> : null}
+                  {!!platformVideoCandidate && !platformVideoUrl && !platformPdfUrl && !platformVideoPromptVisible ? <TouchableOpacity accessibilityRole="button" accessibilityLabel="Open detected video in MASTER Player" onPress={() => setPlatformVideoPromptVisible(true)} style={{ position: 'absolute', right: 18, bottom: 26, width: 60, height: 60, borderRadius: 30, backgroundColor: c.blue, elevation: 10, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#FFFFFF' }}><Text style={{ color: '#fff', fontSize: 24, fontWeight: '900', lineHeight: 28 }}>▶</Text><Text style={{ color: '#fff', fontSize: 8, fontWeight: '900', marginTop: 1 }}>MASTER</Text></TouchableOpacity> : null}
                   <Modal visible={platformVideoPromptVisible && !!platformVideoCandidate && !platformVideoUrl && !platformPdfUrl} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setPlatformVideoPromptVisible(false)}>
                     <View style={{ flex: 1, backgroundColor: '#00000088', justifyContent: 'center', padding: 22 }}>
                       <View style={{ backgroundColor: c.card, borderColor: c.border, borderWidth: 1, borderRadius: 22, padding: 20, elevation: 14 }}>
@@ -865,9 +865,9 @@ const styles = StyleSheet.create({
   primaryButtonText: { color: '#FFFFFF', fontWeight: '800', fontSize: 13 },
   generateButton: { alignItems: 'center', padding: 13 },
   secondaryButton: { height: 44, borderRadius: 13, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginTop: 14 },
-  bottomWrap: { position: 'absolute', bottom: 12, left: 16, right: 16, paddingHorizontal: 0, paddingTop: 0, paddingBottom: 0 },
-  bottomCapsule: { minHeight: 58, borderRadius: 30, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingHorizontal: 5, elevation: 10, shadowColor: '#000000', shadowOpacity: 0.16, shadowRadius: 14, shadowOffset: { width: 0, height: 5 } },
-  navItem: { flex: 1, minWidth: 0, height: 43, borderRadius: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
+  bottomWrap: { position: 'absolute', bottom: 20, left: 16, right: 16, paddingHorizontal: 0, paddingTop: 0, paddingBottom: 0 },
+  bottomCapsule: { minHeight: 66, borderRadius: 34, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingHorizontal: 5, elevation: 10, shadowColor: '#000000', shadowOpacity: 0.16, shadowRadius: 14, shadowOffset: { width: 0, height: 5 } },
+  navItem: { flex: 1, minWidth: 0, height: 50, borderRadius: 27, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
   detailOverlay: { ...StyleSheet.absoluteFillObject, zIndex: 30, padding: 14, paddingTop: 12 },
   detailTopBar: { minHeight: 52, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6, paddingVertical: 5, marginBottom: 7, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#71809635' },
   platformWeb: { flex: 1, minHeight: 300, marginTop: 14, borderWidth: 1, borderRadius: 16, overflow: 'hidden' },
