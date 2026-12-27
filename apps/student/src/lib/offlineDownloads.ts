@@ -51,6 +51,7 @@ export async function saveOfflineVideo(
   title: string,
   id: string,
   onProgress?: ProgressCallback,
+  headers?: Record<string, string>,
 ): Promise<OfflineVideo> {
   if (!/^https?:\/\//i.test(sourceUrl)) {
     throw new Error('Only direct video file links can be downloaded.');
@@ -80,7 +81,7 @@ export async function saveOfflineVideo(
   const task = FileSystem.createDownloadResumable(
     sourceUrl,
     destination,
-    {},
+    { headers: headers ?? {} },
     progress => onProgress?.(progress.totalBytesWritten, progress.totalBytesExpectedToWrite),
   );
 
