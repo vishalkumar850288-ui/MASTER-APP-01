@@ -25,6 +25,7 @@ type Props = {
   downloadId?: string;
   isOffline?: boolean;
   onDownloadComplete?: () => void;
+  headers?: Record<string, string>;
 };
 
 function youtubeId(value: string): string | null {
@@ -81,8 +82,8 @@ async function persistCompleted(key: string, storageKey: string) {
   } catch { /* Completion state is best-effort if device storage is unavailable. */ }
 }
 
-function Mp4Player({ uri, title, colors, resumeKey, nextTitle, onNext, downloadId, isOffline, onDownloadComplete }: Props) {
-  const player = useVideoPlayer({ uri, metadata: { title } }, instance => {
+function Mp4Player({ uri, title, colors, resumeKey, nextTitle, onNext, downloadId, isOffline, onDownloadComplete, headers }: Props) {
+  const player = useVideoPlayer({ uri, headers, metadata: { title } }, instance => {
     instance.timeUpdateEventInterval = 0.5;
     instance.preservesPitch = true;
     instance.keepScreenOnWhilePlaying = true;
