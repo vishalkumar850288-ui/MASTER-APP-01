@@ -508,10 +508,10 @@ function MasterApp() {
           <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={() => setMenuOpen(false)} />
           <View style={[styles.menu, { backgroundColor: c.card, borderColor: c.border }]}>
           {[
-            { id: 'theme', label: 'Change Theme', system: true },
-            ...(hasSavedAccess ? [{ id: 'saved', label: 'Saved Items', system: true }] : []),
-            { id: 'notifications', label: 'Notifications', system: true },
-            { id: 'admin', label: 'Admin Panel', system: true },
+            { id: 'theme', label: 'Change Theme', system: true, button: undefined as AppMenuButton | undefined },
+            ...(hasSavedAccess ? [{ id: 'saved', label: 'Saved Items', system: true, button: undefined as AppMenuButton | undefined }] : []),
+            { id: 'notifications', label: 'Notifications', system: true, button: undefined as AppMenuButton | undefined },
+            { id: 'admin', label: 'Admin Panel', system: true, button: undefined as AppMenuButton | undefined },
             ...appMenuButtons.map(button => ({ id: button.id, label: button.text, button, system: false })),
           ].map(item => (
             <TouchableOpacity key={item.id} onPress={async () => {
