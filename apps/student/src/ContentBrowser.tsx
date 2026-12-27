@@ -317,7 +317,7 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
                 <Text numberOfLines={1} style={{ color: colors.text, fontWeight: '800', flex: 1 }}>{htmlVideoTitle || 'HTML Batch Video'}</Text>
               </View>
               <ScrollView contentContainerStyle={{ padding: 10, paddingBottom: 40 }}>
-                <ClassVideoPlayer uri={htmlVideoUrl} title={htmlVideoTitle || 'HTML Batch Video'} colors={colors} resumeKey={batchId + ':html:' + htmlVideoUrl} downloadId={batchId + '-html-' + htmlVideoUrl} onDownloadComplete={onDownloadComplete} />
+                <ClassVideoPlayer uri={htmlVideoUrl} title={htmlVideoTitle || 'HTML Batch Video'} colors={colors} headers={{ Referer: htmlUrl, Origin: (() => { try { return new URL(htmlUrl).origin; } catch { return ''; } })() }} resumeKey={batchId + ':html:' + htmlVideoUrl} downloadId={batchId + '-html-' + htmlVideoUrl} onDownloadComplete={onDownloadComplete} />
               </ScrollView>
             </View>
           ) : htmlMarkup ? (
