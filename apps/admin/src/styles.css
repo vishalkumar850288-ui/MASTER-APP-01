@@ -79,3 +79,5 @@
   .generated-key{align-items:flex-start;flex-direction:column}
   .table-wrap{max-width:100%}
 }
+
+.category-thumb-preview{display:flex;align-items:center;gap:12px;margin:10px 0 4px;color:#7b899d;font-size:11px}.category-thumb-preview img{display:block;width:112px;aspect-ratio:1/1;object-fit:cover;border-radius:12px;border:1px solid #dfe6f0;background:#f2f5fa}
