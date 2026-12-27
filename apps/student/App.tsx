@@ -694,7 +694,7 @@ function MasterApp() {
         <View style={[styles.detailOverlay, { backgroundColor: c.bg, padding: selected.kind === 'platform' ? 0 : 14, paddingTop: selected.kind === 'platform' ? 0 : 12 }]}>
           {selected.kind !== 'platform' ? <View style={styles.detailTopBar}>
             <TouchableOpacity onPress={() => setSelected(null)} style={styles.backRow}><Text style={{ color: c.blue, fontSize: 16 }}>‹  Back</Text></TouchableOpacity>
-            {selected.kind === 'batch' ? <Text numberOfLines={1} style={{ color: c.text, fontSize: 15, fontWeight: '900', flex: 1, marginLeft: 12 }}>{selected.title}</Text> : null}
+            {selected.kind === 'batch' ? <Text numberOfLines={1} ellipsizeMode="tail" style={{ color: c.text, fontSize: 15, fontWeight: '900', flex: 1, minWidth: 0, marginLeft: 12 }}>{selected.title}</Text> : null}
           </View> : null}
           {selected.kind === 'batch' ? (
             <View style={{flex:1,minHeight:0}}>
@@ -826,7 +826,7 @@ const styles = StyleSheet.create({
   bottomCapsule: { minHeight: 58, borderRadius: 30, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingHorizontal: 5, elevation: 10, shadowColor: '#000000', shadowOpacity: 0.16, shadowRadius: 14, shadowOffset: { width: 0, height: 5 } },
   navItem: { flex: 1, minWidth: 0, height: 43, borderRadius: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
   detailOverlay: { ...StyleSheet.absoluteFillObject, zIndex: 30, padding: 14, paddingTop: 12 },
-  detailTopBar: { minHeight: 42, flexDirection: 'row', alignItems: 'center' },
+  detailTopBar: { minHeight: 52, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6, paddingVertical: 5, marginBottom: 7, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#71809635' },
   platformWeb: { flex: 1, minHeight: 300, marginTop: 14, borderWidth: 1, borderRadius: 16, overflow: 'hidden' },
   platformWebView: { flex: 1, backgroundColor: 'transparent' },
   webLoading: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
