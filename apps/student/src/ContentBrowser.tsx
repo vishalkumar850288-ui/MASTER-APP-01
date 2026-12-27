@@ -287,7 +287,7 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
           <TouchableOpacity onPress={goBack} accessibilityRole="button" accessibilityLabel="Go back in batch" style={{ minWidth: 52, minHeight: 42, justifyContent: 'center', paddingRight: 8 }}>
             <Text style={{ color: colors.blue, fontWeight: '900', fontSize: 14 }}>‹ Back</Text>
           </TouchableOpacity>
-        ) : <View style={{ width: 38, height: 38, borderRadius: 11, backgroundColor: colors.blue + '18', alignItems: 'center', justifyContent: 'center', marginRight: 10 }}><Text style={{ color: colors.blue, fontWeight: '900', fontSize: 17 }}>M</Text></View>}
+        ) : <Image source={require('../assets/master-logo.jpg')} style={{ width: 36, height: 36, flexShrink: 0, marginRight: 10 }} resizeMode="contain" />}
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text numberOfLines={1} style={{ color: colors.text, fontSize: 15, fontWeight: '900' }}>{heading}</Text>
           <Text numberOfLines={1} style={{ color: colors.muted, fontSize: 10, marginTop: 2 }}>MASTER BATCH CONTENT</Text>
