@@ -709,7 +709,7 @@ function MasterApp() {
             return safeUrl ? (
               <View style={{ flex: 1, minHeight: 0, overflow: 'hidden', backgroundColor: c.bg }}>
                 <View style={{ minHeight: 58, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', backgroundColor: c.card, borderBottomWidth: 1, borderBottomColor: c.border }}>
-                  <TouchableOpacity onPress={() => { if (platformVideoUrl) setPlatformVideoUrl(''); else if (platformPdfUrl) setPlatformPdfUrl(''); else setSelected(null); }} style={{ minWidth: 48, minHeight: 44, justifyContent: 'center' }}><Text style={{ color: c.blue, fontSize: 16, fontWeight: '900' }}>‹ Back</Text></TouchableOpacity>
+                  <TouchableOpacity onPress={() => { if (platformVideoUrl) setPlatformVideoUrl(''); else if (platformPdfUrl) setPlatformPdfUrl(''); else if (platformCanGoBack && platformWebViewRef.current) platformWebViewRef.current.goBack(); else setSelected(null); }} style={{ minWidth: 48, minHeight: 44, justifyContent: 'center' }}><Text style={{ color: c.blue, fontSize: 16, fontWeight: '900' }}>‹ Back</Text></TouchableOpacity>
                   <View style={{ flex: 1, minWidth: 0, marginLeft: 8 }}><Text numberOfLines={1} style={{ color: c.text, fontSize: 15, fontWeight: '900' }}>{platform?.name || 'Web Platform'}</Text><Text style={{ color: c.muted, fontSize: 10, marginTop: 2 }}>WEB PLATFORM</Text></View>
                   <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: c.blue + '18', alignItems: 'center', justifyContent: 'center' }}><Image source={require('./assets/master-logo.jpg')} style={{ width: 27, height: 27 }} resizeMode="contain" /></View>
                 </View>
