@@ -47,7 +47,7 @@ export type HomePlatform = {
   sort_order: number;
 };
 
-export type AppMenuButton = { id:string; text:string; url:string; placement:string; icon:string|null; sort_order:number; is_active:boolean };
+export type AppMenuButton = { id:string; text:string; url:string|null; placement:string; icon:string|null; sort_order:number; is_active:boolean };
 export type AppInfoPage = { slug:string; title:string; body:string; is_active:boolean };
 
 export async function loadAppMenuConfig(): Promise<{buttons:AppMenuButton[]; pages:AppInfoPage[]}> {
