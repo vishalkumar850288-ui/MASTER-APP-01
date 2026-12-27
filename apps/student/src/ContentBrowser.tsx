@@ -337,7 +337,7 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
                   }
                 } catch { /* Ignore unrelated page messages. */ }
               }} onError={() => setError('This HTML batch could not be opened.')} style={{ flex: 1, backgroundColor: '#000' }} />
-              {!!htmlVideoCandidate ? <TouchableOpacity onPress={() => setHtmlVideoUrl(htmlVideoCandidate)} style={{ position: 'absolute', right: 12, bottom: 14, paddingHorizontal: 14, paddingVertical: 11, borderRadius: 22, backgroundColor: colors.blue }}><Text style={{ color: '#fff', fontWeight: '900' }}>Open video in MASTER Player</Text></TouchableOpacity> : null}
+              {!!htmlVideoCandidate ? <TouchableOpacity accessibilityRole="button" accessibilityLabel="Open video in MASTER Player" onPress={() => setHtmlVideoUrl(htmlVideoCandidate)} style={{ position: 'absolute', right: 18, bottom: 26, width: 60, height: 60, borderRadius: 30, backgroundColor: colors.blue, elevation: 10, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#FFFFFF' }}><Text style={{ color: '#fff', fontSize: 24, fontWeight: '900', lineHeight: 28 }}>▶</Text><Text style={{ color: '#fff', fontSize: 8, fontWeight: '900', marginTop: 1 }}>MASTER</Text></TouchableOpacity> : null}
             </View>
           ) : (
             <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card }}>
