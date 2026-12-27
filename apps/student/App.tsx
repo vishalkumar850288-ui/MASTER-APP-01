@@ -520,7 +520,7 @@ function MasterApp() {
               if (item.id === 'saved') { void openSavedItems(); return; }
               if (item.id === 'notifications') { void openNotifications(); return; }
               if (item.id === 'admin') { try { const url = await getAdminPanelUrl(); if (!url) { Alert.alert('Admin Panel not ready', 'Admin website link is not configured yet.'); return; } await Linking.openURL(url); } catch (error) { Alert.alert('Could not open Admin Panel', error instanceof Error ? error.message : 'Please try again.'); } return; }
-              const button = item.button;
+              const button = 'button' in item ? item.button : undefined;
               if (!button) return;
               const label = button.text.trim().toLowerCase();
               const icon = String(button.icon || '').toLowerCase();
