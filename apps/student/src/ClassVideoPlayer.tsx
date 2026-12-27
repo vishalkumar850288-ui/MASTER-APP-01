@@ -367,7 +367,7 @@ function Mp4Player({ uri, title, colors, resumeKey, nextTitle, onNext, downloadI
     try {
       await saveOfflineVideo(uri, title, stableDownloadId, (written, total) => {
         if (total > 0) setDownloadProgress(clamp(written / total, 0, 1));
-      });
+      }, headers);
       setDownloaded(true);
       showIndicator('Saved for offline playback');
       onDownloadComplete?.();
