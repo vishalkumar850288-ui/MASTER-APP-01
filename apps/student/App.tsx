@@ -17,6 +17,8 @@ type Tab = 'Home' | 'Saved' | 'Validity' | 'Notifications';
 type Theme = 'light' | 'dark';
 type Tile = { id: string; title: string; subtitle: string; kind: 'batch' | 'platform'; tag?: string; categoryId?: string | null };
 
+const PLATFORM_MEDIA_CAPTURE_SCRIPT = `(function(){if(window.__masterPlatformCapture)return true;window.__masterPlatformCapture=true;const send=(type,url,title)=>{try{if(url&&/^https?:\\/\\//i.test(url))window.ReactNativeWebView.postMessage(JSON.stringify({type,url,title:title||document.title||'Platform media'}));}catch(e){}};const scan=()=>document.querySelectorAll('video').forEach(v=>{const source=v.currentSrc||v.src||(v.querySelector('source')||{}).src||'';if(source)send('MASTER_VIDEO_SOURCE',source,v.getAttribute('title')||v.getAttribute('aria-label')||document.title);if(!v.dataset.masterPlatformCapture){v.dataset.masterPlatformCapture='1';v.addEventListener('play',()=>{const u=v.currentSrc||v.src||(v.querySelector('source')||{}).src||'';send('MASTER_VIDEO_SOURCE',u,v.getAttribute('title')||document.title);},true);v.addEventListener('loadedmetadata',()=>{const u=v.currentSrc||v.src||(v.querySelector('source')||{}).src||'';send('MASTER_VIDEO_SOURCE',u,v.getAttribute('title')||document.title);},{once:true});}});document.addEventListener('click',e=>{const a=e.target&&e.target.closest?e.target.closest('a[href]'):null;if(!a)return;const u=a.href;if(/\\.pdf(?:$|[?#])/i.test(u)){e.preventDefault();e.stopPropagation();send('MASTER_PDF_SOURCE',u,a.textContent||document.title);return;}if(/\\.(mp4|m4v|mov|webm|m3u8)(?:$|[?#])/i.test(u)){e.preventDefault();e.stopPropagation();send('MASTER_VIDEO_SOURCE',u,a.textContent||document.title);}},true);new MutationObserver(scan).observe(document.documentElement,{childList:true,subtree:true,attributes:true});scan();return true;})();`;
+
 function MasterApp() {
   const [themeOverride, setThemeOverride] = useState<Theme>('light');
   const [themeReady, setThemeReady] = useState(false);
@@ -34,6 +36,11 @@ function MasterApp() {
   const { width: windowWidth } = useWindowDimensions();
   const platformWebViewRef = useRef<WebView>(null);
   const [platformCanGoBack, setPlatformCanGoBack] = useState(false);
+  const [platformVideoCandidate, setPlatformVideoCandidate] = useState('');
+  const [platformVideoUrl, setPlatformVideoUrl] = useState('');
+  const [platformVideoTitle, setPlatformVideoTitle] = useState('');
+  const [platformPdfUrl, setPlatformPdfUrl] = useState('');
+  const [platformPdfTitle, setPlatformPdfTitle] = useState('');
   const [openingPlatform, setOpeningPlatform] = useState(false);
   const [tab, setTab] = useState<Tab>('Home');
   const [search, setSearch] = useState('');
@@ -43,7 +50,8 @@ function MasterApp() {
   const [savedLoaded, setSavedLoaded] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [selected, setSelected] = useState<Tile | null>(null);
-  const [catalogPage, setCatalogPage] = useState<'home' | 'batches' | 'platforms'>('home');
+  const [catalogPage, setCatalogPage] = useState<'home' | 'batches' | 'platforms' | 'category'>('home');
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [categories, setCategories] = useState<HomeCategory[]>([]);
   const [batches, setBatches] = useState<HomeBatch[]>([]);
@@ -108,8 +116,10 @@ function MasterApp() {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       if (menuOpen) { setMenuOpen(false); return true; }
       if (selected?.kind === 'platform') {
+        if (platformVideoUrl) { setPlatformVideoUrl(''); return true; }
+        if (platformPdfUrl) { setPlatformPdfUrl(''); return true; }
         if (platformCanGoBack && platformWebViewRef.current) { platformWebViewRef.current.goBack(); return true; }
-        setSelected(null); setPlatformCanGoBack(false); return true;
+        setSelected(null); setPlatformCanGoBack(false); setPlatformVideoCandidate(''); return true;
       }
       if (selected?.kind === 'batch') return false;
       if (catalogPage !== 'home') { setCatalogPage('home'); return true; }
@@ -117,7 +127,7 @@ function MasterApp() {
       return false;
     });
     return () => subscription.remove();
-  }, [menuOpen, selected, platformCanGoBack, catalogPage, tab]);
+  }, [menuOpen, selected, platformCanGoBack, platformVideoUrl, platformPdfUrl, catalogPage, tab]);
   useEffect(() => {
     let active = true;
     AsyncStorage.getItem('master.saved-items.v1').then(raw => {
@@ -352,6 +362,7 @@ function MasterApp() {
       setAccessStatus(result);
       if (result.has_access) {
         setPlatformCanGoBack(false);
+        setPlatformVideoCandidate(''); setPlatformVideoUrl(''); setPlatformPdfUrl('');
         setSelected(item);
       } else {
         setTab('Validity');
@@ -407,8 +418,8 @@ function MasterApp() {
   );
 
   return (
-    <SafeAreaView edges={selected?.kind === 'platform' ? [] : ['top', 'bottom', 'left', 'right']} style={[styles.safe, { backgroundColor: c.bg }]}>
-      <StatusBar hidden={selected?.kind === 'platform' || !!offlinePlaying} barStyle={dark ? 'light-content' : 'dark-content'} backgroundColor={c.bg} translucent={false} />
+    <SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={[styles.safe, { backgroundColor: c.bg }]}>
+      <StatusBar hidden={!!offlinePlaying} barStyle={dark ? 'light-content' : 'dark-content'} backgroundColor={c.bg} translucent={false} />
       {selected?.kind !== 'platform' ? <View style={[styles.header, { borderBottomColor: c.border }]}>
         <Image source={require('./assets/master-logo.jpg')} style={styles.logoImage} resizeMode="contain" />
         <Text style={[styles.brand, { color: c.text }]}>MASTER</Text>
@@ -504,8 +515,8 @@ function MasterApp() {
       {tab === 'Home' && catalogPage !== 'home' ? (
         <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: windowWidth < 360 ? 12 : 18 }]} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshAll} tintColor={c.blue} colors={[c.blue]} />}>
           <TouchableOpacity onPress={() => setCatalogPage('home')} style={styles.backRow}><Text style={{color:c.blue,fontSize:16}}>‹  Home</Text></TouchableOpacity>
-          <Text style={[styles.pageTitle,{color:c.text}]}>{catalogPage === 'batches' ? 'All Batches' : 'All Platforms'}</Text>
-          {catalogPage === 'batches' ? (filteredBatches.length ? <View style={styles.batchGrid}>{filteredBatches.map(item=><TileCard key={item.id} item={item}/>)}</View> : <Text style={[styles.empty,{color:c.muted}]}>No batches available yet.</Text>) : (filteredPlatforms.length ? filteredPlatforms.map(item=><TileCard key={item.id} item={item}/>) : <Text style={[styles.empty,{color:c.muted}]}>No platforms available yet.</Text>)}
+          <Text style={[styles.pageTitle,{color:c.text}]}>{catalogPage === 'batches' ? 'All Batches' : catalogPage === 'platforms' ? 'All Platforms' : (categories.find(item => item.id === selectedCategoryId)?.name ?? 'Category')}</Text>
+          {catalogPage === 'batches' ? (filteredBatches.length ? <View style={styles.batchGrid}>{filteredBatches.map(item=><TileCard key={item.id} item={item}/>)}</View> : <Text style={[styles.empty,{color:c.muted}]}>No batches available yet.</Text>) : catalogPage === 'platforms' ? (filteredPlatforms.length ? filteredPlatforms.map(item=><TileCard key={item.id} item={item}/>) : <Text style={[styles.empty,{color:c.muted}]}>No platforms available yet.</Text>) : (() => { const items = filteredBatches.filter(item => item.categoryId === selectedCategoryId); return items.length ? <View style={styles.batchGrid}>{items.map(item=><TileCard key={item.id} item={item}/>)}</View> : <Text style={[styles.empty,{color:c.muted}]}>No batches are available in this category yet.</Text>; })()}
         </ScrollView>
       ) : tab === 'Home' ? (
         <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: windowWidth < 360 ? 12 : 18 }]} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshAll} tintColor={c.blue} colors={[c.blue]} />}>
@@ -528,11 +539,25 @@ function MasterApp() {
               <Text numberOfLines={1} style={{ color: c.text, fontSize: 11, fontWeight: '800', maxWidth: 66 }}>{activeFilter.label}</Text>
             </TouchableOpacity>
           </View>
-          <Section title="Batches" action="View all" onPress={() => setCatalogPage('batches')}>
-            {homeLoading ? <Text style={[styles.empty,{color:c.muted}]}>Loading batches…</Text> : null}
-            {!homeLoading && filteredBatches.length===0 ? <Text style={[styles.empty,{color:c.muted}]}>{homeError || 'No batches available yet.'}</Text> : null}
-            {categories.map(category => { const items=filteredBatches.filter(item=>item.categoryId===category.id); return items.length ? <View key={category.id} style={{marginBottom:10}}><Text style={{color:c.muted,fontSize:12,fontWeight:'800',marginBottom:9}}>{category.name}</Text>{<View style={styles.batchGrid}>{items.slice(0,4).map(item=><TileCard key={item.id} item={item}/>)}</View>}</View> : null; })}
-            {filteredBatches.filter(item=>!item.categoryId || !categories.some(category=>category.id===item.categoryId)).length ? <View style={styles.batchGrid}>{filteredBatches.filter(item=>!item.categoryId || !categories.some(category=>category.id===item.categoryId)).slice(0,4).map(item=><TileCard key={item.id} item={item}/>)}</View> : null}
+          <Section title="Categories" action="All batches" onPress={() => setCatalogPage('batches')}>
+            {homeLoading ? <Text style={[styles.empty,{color:c.muted}]}>Loading categories…</Text> : null}
+            {!homeLoading && categories.length === 0 ? <Text style={[styles.empty,{color:c.muted}]}>{homeError || 'No categories available yet.'}</Text> : null}
+            <View style={styles.categoryGrid}>
+              {categories.map(category => {
+                const firstBatch = batches.find(batch => batch.category_id === category.id && !!batch.banner_url);
+                const count = batches.filter(batch => batch.category_id === category.id).length;
+                return (
+                  <TouchableOpacity key={category.id} activeOpacity={0.88} onPress={() => { setSelectedCategoryId(category.id); setCatalogPage('category'); }} style={[styles.categoryTile, { backgroundColor: c.card, borderColor: c.border }]}>
+                    <View style={[styles.categoryImage, { backgroundColor: dark ? '#183C70' : '#E8F1FF' }]}>
+                      {firstBatch?.banner_url ? <Image source={{ uri: firstBatch.banner_url }} style={StyleSheet.absoluteFillObject} resizeMode="cover" /> : <Text style={{ color: c.blue, fontSize: 34, fontWeight: '900' }}>▤</Text>}
+                    </View>
+                    <Text numberOfLines={2} style={[styles.categoryTitle, { color: c.text }]}>{category.name}</Text>
+                    <Text style={{ color: c.muted, fontSize: 10 }}>{count} {count === 1 ? 'Batch' : 'Batches'}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+            {filteredBatches.filter(item=>!item.categoryId || !categories.some(category=>category.id===item.categoryId)).length ? <View style={{ marginTop: 14 }}><Text style={[styles.sectionTitle,{color:c.text,marginBottom:10}]}>Other Batches</Text><View style={styles.batchGrid}>{filteredBatches.filter(item=>!item.categoryId || !categories.some(category=>category.id===item.categoryId)).slice(0,4).map(item=><TileCard key={item.id} item={item}/>)}</View></View> : null}
           </Section>
           <Section title="Platforms" action="View all" onPress={() => setCatalogPage('platforms')}>
             {homeLoading ? <Text style={[styles.empty,{color:c.muted}]}>Loading platforms…</Text> : null}
@@ -651,7 +676,7 @@ function MasterApp() {
         onRequestClose={requestHtmlBatchExit}
       >
         <View style={{ flex: 1, width: '100%', height: '100%', backgroundColor: '#000' }}>
-          <StatusBar hidden />
+          <StatusBar hidden={false} barStyle={dark ? 'light-content' : 'dark-content'} backgroundColor={c.bg} />
           {selected?.kind === 'batch' ? (
             <ContentBrowser
               batchId={selected.id}
@@ -669,6 +694,7 @@ function MasterApp() {
         <View style={[styles.detailOverlay, { backgroundColor: c.bg, padding: selected.kind === 'platform' ? 0 : 14, paddingTop: selected.kind === 'platform' ? 0 : 12 }]}>
           {selected.kind !== 'platform' ? <View style={styles.detailTopBar}>
             <TouchableOpacity onPress={() => setSelected(null)} style={styles.backRow}><Text style={{ color: c.blue, fontSize: 16 }}>‹  Back</Text></TouchableOpacity>
+            {selected.kind === 'batch' ? <Text numberOfLines={1} style={{ color: c.text, fontSize: 15, fontWeight: '900', flex: 1, marginLeft: 12 }}>{selected.title}</Text> : null}
           </View> : null}
           {selected.kind === 'batch' ? (
             <View style={{flex:1,minHeight:0}}>
@@ -681,14 +707,31 @@ function MasterApp() {
             const rawUrl = platform?.web_url?.trim() || '';
             const safeUrl = /^https:\/\//i.test(rawUrl) ? rawUrl : '';
             return safeUrl ? (
-              <View style={{flex:1,overflow:'hidden',backgroundColor:c.bg}}>
-                <WebView source={{ uri: safeUrl }} style={{ flex: 1, backgroundColor: c.bg }} originWhitelist={['https://*']} javaScriptEnabled domStorageEnabled sharedCookiesEnabled setSupportMultipleWindows={false} startInLoadingState
-                  renderLoading={() => <View style={[styles.webLoading, { backgroundColor: c.card }]}><Text style={{ color: c.muted }}>Opening platform…</Text></View>}
-                  ref={platformWebViewRef}
-                  onNavigationStateChange={state => setPlatformCanGoBack(state.canGoBack)}
-                  onLoadStart={() => setPlatformCanGoBack(false)}
-                  onError={() => Alert.alert('Platform unavailable', 'This website could not be opened. Please try again later.')}
-                  onHttpError={() => Alert.alert('Website error', 'The platform website returned an error.')} />
+              <View style={{ flex: 1, minHeight: 0, overflow: 'hidden', backgroundColor: c.bg }}>
+                <View style={{ minHeight: 58, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', backgroundColor: c.card, borderBottomWidth: 1, borderBottomColor: c.border }}>
+                  <TouchableOpacity onPress={() => { if (platformVideoUrl) setPlatformVideoUrl(''); else if (platformPdfUrl) setPlatformPdfUrl(''); else setSelected(null); }} style={{ minWidth: 48, minHeight: 44, justifyContent: 'center' }}><Text style={{ color: c.blue, fontSize: 16, fontWeight: '900' }}>‹ Back</Text></TouchableOpacity>
+                  <View style={{ flex: 1, minWidth: 0, marginLeft: 8 }}><Text numberOfLines={1} style={{ color: c.text, fontSize: 15, fontWeight: '900' }}>{platform?.name || 'Web Platform'}</Text><Text style={{ color: c.muted, fontSize: 10, marginTop: 2 }}>WEB PLATFORM</Text></View>
+                  <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: c.blue + '18', alignItems: 'center', justifyContent: 'center' }}><Image source={require('./assets/master-logo.jpg')} style={{ width: 27, height: 27 }} resizeMode="contain" /></View>
+                </View>
+                <View style={{ flex: 1, minHeight: 0 }}>
+                  <WebView source={{ uri: safeUrl }} style={[StyleSheet.absoluteFillObject, { backgroundColor: c.bg, opacity: platformVideoUrl || platformPdfUrl ? 0 : 1 }]} originWhitelist={['https://*','http://*']} javaScriptEnabled domStorageEnabled sharedCookiesEnabled setSupportMultipleWindows={false} allowsFullscreenVideo allowsInlineMediaPlayback mediaPlaybackRequiresUserAction={false} mixedContentMode="compatibility" startInLoadingState
+                    injectedJavaScript={PLATFORM_MEDIA_CAPTURE_SCRIPT} injectedJavaScriptForMainFrameOnly={false}
+                    onMessage={event => { try { const message = JSON.parse(event.nativeEvent.data); if (typeof message.url === 'string' && /^https?:\\/\\//i.test(message.url)) { if (message.type === 'MASTER_VIDEO_SOURCE') { setPlatformVideoCandidate(message.url); setPlatformVideoTitle(typeof message.title === 'string' ? message.title : 'Platform Video'); } else if (message.type === 'MASTER_PDF_SOURCE') { setPlatformPdfUrl(message.url); setPlatformPdfTitle(typeof message.title === 'string' ? message.title : 'Platform PDF'); } } } catch { /* Ignore unrelated page messages. */ } }}
+                    onShouldStartLoadWithRequest={request => { if (/\\.pdf(?:$|[?#])/i.test(request.url) && !/docs\\.google\\.com\\/gview/i.test(request.url)) { setPlatformPdfUrl(request.url); setPlatformPdfTitle(request.url.split('/').pop()?.split(/[?#]/)[0] || 'Platform PDF'); return false; } return true; }}
+                    renderLoading={() => <View style={[styles.webLoading, { backgroundColor: c.card }]}><Text style={{ color: c.muted }}>Opening platform…</Text></View>}
+                    ref={platformWebViewRef} onNavigationStateChange={state => setPlatformCanGoBack(state.canGoBack)} onLoadStart={() => setPlatformCanGoBack(false)}
+                    onError={() => Alert.alert('Platform unavailable', 'This website could not be opened. Please try again later.')}
+                    onHttpError={() => Alert.alert('Website error', 'The platform website returned an error.')} />
+                  {!!platformVideoCandidate && !platformVideoUrl && !platformPdfUrl ? <TouchableOpacity onPress={() => setPlatformVideoUrl(platformVideoCandidate)} style={{ position: 'absolute', right: 14, bottom: 16, paddingHorizontal: 15, paddingVertical: 12, borderRadius: 24, backgroundColor: c.blue, elevation: 6 }}><Text style={{ color: '#fff', fontWeight: '900' }}>Open video in MASTER Player</Text></TouchableOpacity> : null}
+                  {platformVideoUrl ? <View style={{ ...StyleSheet.absoluteFillObject, backgroundColor: c.bg }}>
+                    <View style={{ minHeight: 46, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', backgroundColor: c.card, borderBottomWidth: 1, borderBottomColor: c.border }}><TouchableOpacity onPress={() => setPlatformVideoUrl('')} style={{ paddingVertical: 9, paddingRight: 12 }}><Text style={{ color: c.blue, fontWeight: '900' }}>‹ Platform</Text></TouchableOpacity><Text numberOfLines={1} style={{ color: c.text, fontWeight: '800', flex: 1 }}>{platformVideoTitle || 'Platform Video'}</Text></View>
+                    <ScrollView contentContainerStyle={{ padding: 10, paddingBottom: 28 }}><ClassVideoPlayer uri={platformVideoUrl} title={platformVideoTitle || 'Platform Video'} colors={c} resumeKey={'platform:' + selected.id + ':' + platformVideoUrl} downloadId={'platform:' + selected.id + ':' + platformVideoUrl} /></ScrollView>
+                  </View> : null}
+                  {platformPdfUrl ? <View style={{ ...StyleSheet.absoluteFillObject, backgroundColor: c.bg }}>
+                    <View style={{ minHeight: 46, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', backgroundColor: c.card, borderBottomWidth: 1, borderBottomColor: c.border }}><TouchableOpacity onPress={() => setPlatformPdfUrl('')} style={{ paddingVertical: 9, paddingRight: 12 }}><Text style={{ color: c.blue, fontWeight: '900' }}>‹ Platform</Text></TouchableOpacity><Text numberOfLines={1} style={{ color: c.text, fontWeight: '800', flex: 1 }}>{platformPdfTitle || 'Platform PDF'}</Text></View>
+                    <WebView source={{ uri: 'https://docs.google.com/gview?embedded=1&url=' + encodeURIComponent(platformPdfUrl) }} originWhitelist={['https://*']} javaScriptEnabled domStorageEnabled sharedCookiesEnabled setSupportMultipleWindows={false} startInLoadingState style={{ flex: 1, backgroundColor: c.bg }} onError={() => Alert.alert('Unable to open PDF', 'This PDF cannot be displayed in MASTER. The source may require a private login or block PDF preview.')} />
+                  </View> : null}
+                </View>
               </View>
             ) : <View style={[styles.formCard, { backgroundColor: c.card, borderColor: c.border, marginTop: 22 }]}><Text style={[styles.tileTitle, { color: c.text }]}>Platform link unavailable</Text><Text style={[styles.muted, { color: c.muted, marginTop: 6 }]}>Admin needs to add a valid HTTPS website link for this platform.</Text></View>;
           })() : null}
@@ -749,6 +792,10 @@ const styles = StyleSheet.create({
   tile: { minHeight: 91, borderRadius: 18, borderWidth: 1, padding: 10, flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
   platformArt: { width: 68, height: 68, borderRadius: 13, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   batchGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
+  categoryGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 },
+  categoryTile: { width: '48.2%', borderRadius: 17, borderWidth: 1, padding: 8, marginBottom: 8, overflow: 'hidden' },
+  categoryImage: { width: '100%', aspectRatio: 1, borderRadius: 12, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  categoryTitle: { fontSize: 13, lineHeight: 18, fontWeight: '900', marginTop: 8, minHeight: 18 },
   batchTile: { width: '48.2%', borderRadius: 17, borderWidth: 1, padding: 7, marginBottom: 11, overflow: 'hidden' },
   batchImageWrap: { width: '100%', aspectRatio: 16 / 9, borderRadius: 11, overflow: 'hidden' },
   batchArt: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
