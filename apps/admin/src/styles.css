@@ -81,3 +81,5 @@
 }
 
 .category-thumb-preview{display:flex;align-items:center;gap:12px;margin:10px 0 4px;color:#7b899d;font-size:11px}.category-thumb-preview img{display:block;width:112px;aspect-ratio:1/1;object-fit:cover;border-radius:12px;border:1px solid #dfe6f0;background:#f2f5fa}
+
+.notification-image-previews{grid-column:1/-1;display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}.notification-image-preview{width:116px;display:grid;gap:5px}.notification-image-preview img{width:116px;height:82px;object-fit:cover;border-radius:10px;border:1px solid #e2e7f0}.notification-image-preview .text-button{justify-self:start;padding:3px 0}
