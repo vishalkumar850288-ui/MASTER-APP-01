@@ -231,6 +231,7 @@ export type MasterNotification = {
   published_at: string;
   created_at: string;
   is_read?: boolean;
+  image_urls?: string[];
 };
 
 export async function loadNotifications(credentials: InstallationCredentials): Promise<MasterNotification[]> {
