@@ -326,11 +326,18 @@ function MasterApp() {
   const subjectNames = useMemo(() => [...new Set(batches.flatMap(batch => batch.subject_names ?? []).map(name => String(name).trim()).filter(Boolean))], [batches]);
   const filteredBatches = useMemo(() => batchTiles.filter(tile => {
     const batch = batches.find(entry => entry.id === tile.id);
-    const matchesSearch = tile.title.toLowerCase().includes(search.toLowerCase());
-    const matchesFilter = activeFilter.type === 'all' || (activeFilter.type === 'category' ? tile.categoryId === activeFilter.value : (batch?.subject_names ?? []).some(name => String(name).toLowerCase() === activeFilter.value.toLowerCase()));
+    const categoryName = categories.find(entry => entry.id === tile.categoryId)?.name ?? '';
+    const query = search.trim().toLowerCase();
+    const searchable = [tile.title, categoryName, ...(batch?.subject_names ?? [])].map(value => String(value).toLowerCase());
+    const matchesSearch = !query || searchable.some(value => value.includes(query));
+    // A typed global search intentionally searches across every category, regardless of the current filter.
+    const matchesFilter = !!query || activeFilter.type === 'all' || (activeFilter.type === 'category' ? tile.categoryId === activeFilter.value : (batch?.subject_names ?? []).some(name => String(name).toLowerCase() === activeFilter.value.toLowerCase()));
     return matchesSearch && matchesFilter;
-  }), [batchTiles, batches, search, activeFilter]);
-  const filteredPlatforms = useMemo(() => platformTiles.filter(x=>x.title.toLowerCase().includes(search.toLowerCase())),[platformTiles,search]);
+  }), [batchTiles, batches, categories, search, activeFilter]);
+  const filteredPlatforms = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return platformTiles.filter(item => !query || item.title.toLowerCase().includes(query));
+  }, [platformTiles, search]);
   const hasSavedAccess = accessStatus?.ok === true &&
     accessStatus.has_access === true &&
     accessStatus.blocked !== true &&
@@ -788,8 +795,8 @@ function MasterApp() {
 }
 
 const palette = {
-  light: { bg: '#F5F7FB', card: '#FFFFFF', text: '#12213A', muted: '#78869C', border: '#E5EAF2', blue: '#246BDE', teal: '#159B91' },
-  dark: { bg: '#091321', card: '#111F31', text: '#F1F5FC', muted: '#91A1B7', border: '#22334A', blue: '#4A8DFA', teal: '#42C2B5' },
+  light: { bg: '#F8F7FC', card: '#FFFFFF', text: '#171D2D', muted: '#85889A', border: '#EAE7F0', blue: '#2582E8', teal: '#159B91' },
+  dark: { bg: '#0C1220', card: '#151D2E', text: '#F4F5FC', muted: '#A2A8B8', border: '#29344A', blue: '#5AA2FF', teal: '#42C2B5' },
 };
 const styles = StyleSheet.create({
   safe: { flex: 1 },
@@ -811,7 +818,7 @@ const styles = StyleSheet.create({
   menu: { width: 245, borderWidth: 1, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 7, elevation: 18 },
   menuRow: { minHeight: 43, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#71809630' },
   content: { paddingHorizontal: 18, paddingTop: 18, paddingBottom: 110 },
-  hero: { minHeight: 166, borderRadius: 23, padding: 19, flexDirection: 'row', alignItems: 'center', overflow: 'hidden' },
+  hero: { minHeight: 166, borderRadius: 25, padding: 19, flexDirection: 'row', alignItems: 'center', overflow: 'hidden', borderWidth: 1, borderColor: '#6FA8FF30', shadowColor: '#438BEB', shadowOpacity: 0.13, shadowRadius: 18, shadowOffset: { width: 0, height: 7 }, elevation: 3 },
   eyebrow: { fontSize: 9, fontWeight: '800', letterSpacing: 1.2 },
   heroTitle: { fontSize: 25, lineHeight: 31, fontWeight: '900', marginTop: 8 },
   heroMark: { width: 76, height: 76, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: '#000000', transform: [{ rotate: '-8deg' }], overflow: 'hidden' },
@@ -822,14 +829,14 @@ const styles = StyleSheet.create({
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
   sectionTitle: { fontSize: 18, fontWeight: '800' },
   actionText: { fontSize: 12, fontWeight: '700' },
-  tile: { minHeight: 91, borderRadius: 18, borderWidth: 1, padding: 10, flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
+  tile: { minHeight: 91, borderRadius: 20, borderWidth: 1, padding: 10, flexDirection: 'row', alignItems: 'center', marginBottom: 10, shadowColor: '#5A76A8', shadowOpacity: 0.08, shadowRadius: 11, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
   platformArt: { width: 68, height: 68, borderRadius: 13, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   batchGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
   categoryGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 },
-  categoryTile: { width: '48.2%', borderRadius: 17, borderWidth: 1, padding: 8, marginBottom: 8, overflow: 'hidden' },
+  categoryTile: { width: '48.2%', borderRadius: 19, borderWidth: 1, padding: 8, marginBottom: 8, overflow: 'hidden', shadowColor: '#5A76A8', shadowOpacity: 0.08, shadowRadius: 11, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
   categoryImage: { width: '100%', aspectRatio: 1, borderRadius: 12, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   categoryTitle: { fontSize: 13, lineHeight: 18, fontWeight: '900', marginTop: 8, minHeight: 18 },
-  batchTile: { width: '48.2%', borderRadius: 17, borderWidth: 1, padding: 7, marginBottom: 11, overflow: 'hidden' },
+  batchTile: { width: '48.2%', borderRadius: 19, borderWidth: 1, padding: 7, marginBottom: 11, overflow: 'hidden', shadowColor: '#5A76A8', shadowOpacity: 0.09, shadowRadius: 12, shadowOffset: { width: 0, height: 5 }, elevation: 2 },
   batchImageWrap: { width: '100%', aspectRatio: 16 / 9, borderRadius: 11, overflow: 'hidden' },
   batchArt: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
   batchTag: { position: 'absolute', left: 7, top: 7, overflow: 'hidden', paddingHorizontal: 6, paddingVertical: 3, borderRadius: 5 },
