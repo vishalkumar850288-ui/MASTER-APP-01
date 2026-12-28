@@ -9,9 +9,16 @@ async function validBatch(admin:any,batchId:string){const {data,error}=await adm
 async function parentBelongsToBatch(admin:any,batchId:string,parentType:string,parentId:string,depth=0):Promise<boolean>{
  if(depth>20)return false;
  if(parentType==="batch")return parentId===batchId&&await validBatch(admin,batchId);
- if(parentType==="subject"){const {data}=await admin.from("subjects").select("id").eq("id",parentId).eq("batch_id",batchId).eq("is_active",true).is("deleted_at",null).maybeSingle();return !!data;}
- if(parentType==="chapter"){const {data}=await admin.from("chapters").select("subject_id").eq("id",parentId).eq("is_active",true).is("deleted_at",null).maybeSingle();if(!data)return false;return parentBelongsToBatch(admin,batchId,"subject",data.subject_id,depth+1);}
- if(parentType==="topic"){const {data}=await admin.from("topics").select("chapter_id").eq("id",parentId).eq("is_active",true).is("deleted_at",null).maybeSingle();if(!data)return false;return parentBelongsToBatch(admin,batchId,"chapter",data.chapter_id,depth+1);}
+ // New hierarchical batches store subject/chapter/topic rows in content_nodes.
+ // Check this unified tree first, then fall back to legacy tables for older batches.
+ if(["subject","chapter","topic","folder","video"].includes(parentType)){
+  const {data:node}=await admin.from("content_nodes").select("id,batch_id,parent_type,parent_id,node_type").eq("id",parentId).eq("batch_id",batchId).eq("node_type",parentType).eq("is_active",true).is("deleted_at",null).maybeSingle();
+  if(node)return parentBelongsToBatch(admin,batchId,node.parent_type,node.parent_id,depth+1);
+  if(parentType==="subject"){const {data}=await admin.from("subjects").select("id").eq("id",parentId).eq("batch_id",batchId).eq("is_active",true).is("deleted_at",null).maybeSingle();return !!data;}
+  if(parentType==="chapter"){const {data}=await admin.from("chapters").select("subject_id").eq("id",parentId).eq("is_active",true).is("deleted_at",null).maybeSingle();if(!data)return false;return parentBelongsToBatch(admin,batchId,"subject",data.subject_id,depth+1);}
+  if(parentType==="topic"){const {data}=await admin.from("topics").select("chapter_id").eq("id",parentId).eq("is_active",true).is("deleted_at",null).maybeSingle();if(!data)return false;return parentBelongsToBatch(admin,batchId,"chapter",data.chapter_id,depth+1);}
+  return false;
+ }
  if(parentType==="folder"||parentType==="video"){
   const {data}=await admin.from("content_nodes").select("id,batch_id,parent_type,parent_id,node_type").eq("id",parentId).eq("batch_id",batchId).eq("is_active",true).is("deleted_at",null).maybeSingle();
   if(!data||data.node_type!==(parentType==="folder"?"folder":"video"))return false;
