@@ -584,5 +584,6 @@ function YouTubePlayer({ uri, title, colors }: Props) {
 }
 
 export default function ClassVideoPlayer(props: Props) {
+  if (isMarshmallowPlayer(props.uri)) return <MarshmallowPlayer {...props} />;
   return youtubeId(props.uri) ? <YouTubePlayer {...props} /> : <Mp4Player {...props} />;
 }
