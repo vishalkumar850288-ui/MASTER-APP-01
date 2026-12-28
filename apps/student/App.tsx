@@ -469,7 +469,7 @@ function MasterApp() {
               <Text style={{ color: c.text, fontSize: 14, lineHeight: 21 }}>{activeAnnouncement?.body}</Text>
             </ScrollView>
             {activeAnnouncement?.image_urls?.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 14 }} contentContainerStyle={{ gap: 10 }}>
-              {activeAnnouncement.image_urls.filter(url => /^https:\\/\\//i.test(url)).map((url, index) => <Image key={url + index} source={{ uri: url }} resizeMode="cover" style={{ width: Math.min(windowWidth - 88, 270), height: 170, borderRadius: 14, backgroundColor: c.border }} />)}
+              {activeAnnouncement.image_urls.filter(url => /^https:\/\//i.test(url)).map((url, index) => <Image key={url + index} source={{ uri: url }} resizeMode="cover" style={{ width: Math.min(windowWidth - 88, 270), height: 170, borderRadius: 14, backgroundColor: c.border }} />)}
             </ScrollView> : null}
             <TouchableOpacity onPress={() => void closeAnnouncement()} style={{ marginTop: 18, minHeight: 46, borderRadius: 13, backgroundColor: c.blue, alignItems: 'center', justifyContent: 'center' }}>
               <Text style={{ color: '#fff', fontWeight: '900' }}>Close</Text>
@@ -634,7 +634,7 @@ function MasterApp() {
               </View>
               <Text style={[styles.muted, { color: c.text, fontSize: 13, lineHeight: 20, marginTop: 9 }]}>{item.body}</Text>
               {item.image_urls?.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 12 }} contentContainerStyle={{ gap: 9 }}>
-                {item.image_urls.filter(url => /^https:\\/\\//i.test(url)).map((url, index) => <Image key={url + index} source={{ uri: url }} resizeMode="cover" style={{ width: Math.min(windowWidth - 78, 240), height: 145, borderRadius: 12, backgroundColor: c.border }} />)}
+                {item.image_urls.filter(url => /^https:\/\//i.test(url)).map((url, index) => <Image key={url + index} source={{ uri: url }} resizeMode="cover" style={{ width: Math.min(windowWidth - 78, 240), height: 145, borderRadius: 12, backgroundColor: c.border }} />)}
               </ScrollView> : null}
               <Text style={{ color: c.muted, fontSize: 10, marginTop: 12 }}>{new Date(item.published_at).toLocaleString()}</Text>
             </View>
