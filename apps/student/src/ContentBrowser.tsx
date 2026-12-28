@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import ClassVideoPlayer from './ClassVideoPlayer';
 import { WebView } from 'react-native-webview';
-import { ActivityIndicator, Alert, BackHandler, Image, Modal, Platform, RefreshControl, ScrollView, Text, ToastAndroid, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, BackHandler, Image, Modal, Platform, FlatList, RefreshControl, ScrollView, Text, ToastAndroid, TouchableOpacity, View } from 'react-native';
 import {
   InstallationCredentials,
   ContentItem,
@@ -40,14 +40,13 @@ function contentParentType(level: Level): string {
   return level === 'subjects' ? 'batch' : level === 'chapters' ? 'subject' : level === 'topics' ? 'chapter' : level === 'classes' ? 'topic' : 'folder';
 }
 
-const HTML_VIDEO_CAPTURE_SCRIPT = `(function(){if(window.__masterMediaCaptureInstalled)return true;window.__masterMediaCaptureInstalled=true;const send=(type,url,title)=>{try{if(!url||!/^https?:/i.test(url))return;window.ReactNativeWebView.postMessage(JSON.stringify({type,url,title:title||document.title||'HTML Batch Media'}));}catch(e){}};const mediaUrl=v=>v.currentSrc||v.src||(v.querySelector('source')||{}).src||'';const scan=()=>{document.querySelectorAll('video').forEach(v=>{if(!v.dataset.masterCapture){v.dataset.masterCapture='1';v.addEventListener('play',()=>send('MASTER_VIDEO_SOURCE',mediaUrl(v),v.getAttribute('title')||v.getAttribute('aria-label')||document.title),true);v.addEventListener('loadedmetadata',()=>send('MASTER_VIDEO_SOURCE',mediaUrl(v),v.getAttribute('title')||document.title),{once:true});}const u=mediaUrl(v);if(u)send('MASTER_VIDEO_SOURCE',u,v.getAttribute('title')||document.title);});};document.addEventListener('click',e=>{const a=e.target&&e.target.closest?e.target.closest('a[href]'):null;if(!a)return;const u=a.href;if(/\\.pdf(?:$|[?#])/i.test(u)){e.preventDefault();e.stopPropagation();send('MASTER_PDF_SOURCE',u,a.textContent||document.title);return;}if(/\\.(mp4|m4v|mov|webm|m3u8)(?:$|[?#])/i.test(u)){e.preventDefault();send('MASTER_VIDEO_SOURCE',u,a.textContent||document.title);}},true);new MutationObserver(scan).observe(document.documentElement,{childList:true,subtree:true,attributes:true});scan();return true;})();`;
+const HTML_VIDEO_CAPTURE_SCRIPT = `(function(){if(window.__masterMediaCaptureInstalled)return true;window.__masterMediaCaptureInstalled=true;const send=(type,url,title)=>{try{if(!url||!/^https?:/i.test(url))return;window.ReactNativeWebView.postMessage(JSON.stringify({type,url,title:title||document.title||'HTML Batch Media'}));}catch(e){}};const mediaUrl=v=>v.currentSrc||v.src||(v.querySelector('source')||{}).src||'';const scan=()=>{document.querySelectorAll('video').forEach(v=>{if(!v.dataset.masterCapture){v.dataset.masterCapture='1';v.addEventListener('play',()=>send('MASTER_VIDEO_SOURCE',mediaUrl(v),v.getAttribute('title')||v.getAttribute('aria-label')||document.title),true);v.addEventListener('loadedmetadata',()=>send('MASTER_VIDEO_SOURCE',mediaUrl(v),v.getAttribute('title')||document.title),{once:true});}const u=mediaUrl(v);if(u)send('MASTER_VIDEO_SOURCE',u,v.getAttribute('title')||document.title);});};document.addEventListener('click',e=>{const a=e.target&&e.target.closest?e.target.closest('a[href]'):null;if(!a)return;const u=a.href;if(/\\.pdf(?:$|[?#])/i.test(u)){e.preventDefault();e.stopPropagation();send('MASTER_PDF_SOURCE',u,a.textContent||document.title);return;}if(/\\.(mp4|m4v|mov|webm|m3u8)(?:$|[?#])/i.test(u)){e.preventDefault();send('MASTER_VIDEO_SOURCE',u,a.textContent||document.title);}},true);const observer=new MutationObserver(()=>{if(scanTimer)return;scanTimer=setTimeout(()=>{scanTimer=0;scan();},350);});observer.observe(document.documentElement,{childList:true,subtree:true});scan();return true;})();`;
 
 export default function ContentBrowser({ batchId, htmlBatch = false, credentials, colors, onExit, onDownloadComplete }: Props) {
   const [level, setLevel] = useState<Level>('subjects');
   const [parentId, setParentId] = useState(batchId);
   const [items, setItems] = useState<ContentItem[]>([]);
   const [completedIds, setCompletedIds] = useState<string[]>([]);
-  const [completionBusy, setCompletionBusy] = useState(false);
   const [history, setHistory] = useState<Frame[]>([]);
   const [selectedClass, setSelectedClass] = useState<ContentItem | null>(null);
   const [nextClass, setNextClass] = useState<ContentItem | null>(null);
@@ -88,40 +87,11 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
     setCompletedIds(next);
     await AsyncStorage.setItem(completedStorageKey, JSON.stringify(next));
   };
-  const collectDescendantVideos = async (parentType: string, parentIdValue: string, visited = new Set<string>()): Promise<string[]> => {
-    if (!credentials || visited.has(parentType + ':' + parentIdValue)) return [];
-    visited.add(parentType + ':' + parentIdValue);
-    const result = await loadProtectedContent(credentials, batchId, 'children', { parent_type: parentType, parent_id: parentIdValue });
-    const ids: string[] = [];
-    for (const child of result.items ?? []) {
-      if (child.node_type === 'video') ids.push(child.id);
-      else if (['subject', 'chapter', 'topic', 'folder'].includes(String(child.node_type))) {
-        ids.push(...await collectDescendantVideos(String(child.node_type), child.id, visited));
-      }
-    }
-    return ids;
-  };
-  const markItemCompleted = async (item: ContentItem) => {
-    if (completionBusy) return;
-    setCompletionBusy(true);
-    try {
-      const ids = item.node_type === 'video' ? [item.id] : await collectDescendantVideos(String(item.node_type), item.id);
-      if (ids.length) await saveCompletedIds([...completedIds, ...ids]);
-      else Alert.alert('No videos found', 'There are no videos inside this item yet.');
-    } catch (reason) {
-      Alert.alert('Could not save completion', reason instanceof Error ? reason.message : 'Please try again.');
-    } finally { setCompletionBusy(false); }
-  };
-  const markCurrentContainerCompleted = async () => {
-    if (completionBusy) return;
-    setCompletionBusy(true);
-    try {
-      const ids = await collectDescendantVideos(contentParentType(level), parentId);
-      if (ids.length) await saveCompletedIds([...completedIds, ...ids]);
-      else Alert.alert('No videos found', 'This batch does not contain any videos yet.');
-    } catch (reason) {
-      Alert.alert('Could not save completion', reason instanceof Error ? reason.message : 'Please try again.');
-    } finally { setCompletionBusy(false); }
+  const toggleSeen = async (itemId: string) => {
+    const next = completedIds.includes(itemId) ? completedIds.filter(id => id !== itemId) : [...completedIds, itemId];
+    setCompletedIds(next);
+    try { await AsyncStorage.setItem(completedStorageKey, JSON.stringify(next)); }
+    catch { setCompletedIds(completedIds); Alert.alert('Could not save', 'Seen status could not be saved on this device. Please try again.'); }
   };
 
   const lastHtmlBackPress = useRef(0);
@@ -443,31 +413,29 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
           {!loading && !error && items.length === 0 ? (
             <Text style={{ color: colors.muted, fontSize: 12, paddingVertical: 18 }}>No {level.toLowerCase()} published yet.</Text>
           ) : null}
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10, paddingHorizontal: 2 }}>
-            <Text style={{ color: colors.muted, fontSize: 11 }}>{completedIds.length} completion marks saved on this device</Text>
-            <TouchableOpacity disabled={completionBusy} onPress={() => { void markCurrentContainerCompleted(); }} style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, backgroundColor: colors.blue + '18', borderWidth: 1, borderColor: colors.blue + '55' }}>
-              <Text style={{ color: colors.blue, fontSize: 11, fontWeight: '900' }}>{completionBusy ? 'Saving…' : `Complete ${level === 'subjects' ? 'Batch' : level === 'chapters' ? 'Subject' : level === 'topics' ? 'Chapter' : level === 'classes' ? 'Topic' : 'Folder'} ✓`}</Text>
-            </TouchableOpacity>
-          </View>
-          <ScrollView contentContainerStyle={{ paddingBottom: 110 }} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrent} tintColor={colors.blue} colors={[colors.blue]} />}>
-            {items.map(item => (
-              <TouchableOpacity
-                key={item.id}
-                activeOpacity={0.85}
-                onPress={() => openItem(item)}
-                style={{ minHeight: 60, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, borderRadius: 14, paddingHorizontal: 14, marginBottom: 9, flexDirection: 'row', alignItems: 'center' }}
-              >
-                <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: colors.blue + '18', alignItems: 'center', justifyContent: 'center' }}>
-                  <Text style={{ color: colors.blue, fontWeight: '900' }}>{item.node_type === 'video' ? '▶' : item.node_type === 'pdf' ? 'PDF' : item.node_type === 'quiz' ? '?' : '▤'}</Text>
-                </View>
-                <Text style={{ color: colors.text, fontSize: 13, fontWeight: '700', flex: 1, marginLeft: 11 }}>{item.title}</Text>
-                <TouchableOpacity disabled={completionBusy} onPress={() => { void markItemCompleted(item); }} style={{ paddingHorizontal: 9, paddingVertical: 7, borderRadius: 10, backgroundColor: completedIds.includes(item.id) ? '#159B9140' : colors.blue + '15', marginLeft: 6 }}>
-                  <Text style={{ color: completedIds.includes(item.id) ? '#159B91' : colors.blue, fontSize: 10, fontWeight: '900' }}>{completedIds.includes(item.id) ? '✓ Done' : 'Complete'}</Text>
+          <FlatList
+            data={items}
+            keyExtractor={item => item.id}
+            contentContainerStyle={{ paddingBottom: 110 }}
+            keyboardShouldPersistTaps="handled"
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrent} tintColor={colors.blue} colors={[colors.blue]} />}
+            initialNumToRender={10}
+            maxToRenderPerBatch={8}
+            windowSize={5}
+            removeClippedSubviews={Platform.OS === 'android'}
+            renderItem={({ item }) => (
+              <View style={{ minHeight: 60, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, borderRadius: 14, paddingHorizontal: 14, marginBottom: 9, flexDirection: 'row', alignItems: 'center' }}>
+                <TouchableOpacity activeOpacity={0.85} onPress={() => openItem(item)} style={{ flex: 1, minWidth: 0, minHeight: 58, flexDirection: 'row', alignItems: 'center' }}>
+                  <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: colors.blue + '18', alignItems: 'center', justifyContent: 'center' }}>
+                    <Text style={{ color: colors.blue, fontWeight: '900' }}>{item.node_type === 'video' ? '▶' : item.node_type === 'pdf' ? 'PDF' : item.node_type === 'quiz' ? '?' : '▤'}</Text>
+                  </View>
+                  <Text numberOfLines={2} style={{ color: colors.text, fontSize: 13, fontWeight: '700', flex: 1, marginLeft: 11 }}>{item.title}</Text>
                 </TouchableOpacity>
-                <Text style={{ color: colors.muted, fontSize: 18, marginLeft: 5 }}>›</Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
+                {['subject', 'chapter', 'topic', 'video'].includes(String(item.node_type)) ? <TouchableOpacity accessibilityRole="button" accessibilityLabel={completedIds.includes(item.id) ? 'Mark as not seen' : 'Mark as seen'} onPress={() => { void toggleSeen(item.id); }} hitSlop={8} style={{ width: 38, height: 44, alignItems: 'center', justifyContent: 'center', marginLeft: 2 }}><Text style={{ color: completedIds.includes(item.id) ? '#159B59' : colors.muted, fontSize: 23, fontWeight: '700' }}>{completedIds.includes(item.id) ? '✓' : '○'}</Text></TouchableOpacity> : null}
+                <Text style={{ color: colors.muted, fontSize: 18, marginLeft: 3 }}>›</Text>
+              </View>
+            )}
+          />
         </>
       )}
       <Modal visible={resourceKind === 'quiz'} animationType="fade" onRequestClose={requestResourceClose} supportedOrientations={['portrait', 'landscape']} statusBarTranslucent>
