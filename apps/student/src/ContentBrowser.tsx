@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import ClassVideoPlayer from './ClassVideoPlayer';
 import { WebView } from 'react-native-webview';
 import { ActivityIndicator, Alert, BackHandler, Image, Modal, Platform, RefreshControl, ScrollView, Text, ToastAndroid, TouchableOpacity, View } from 'react-native';
@@ -45,6 +46,8 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
   const [level, setLevel] = useState<Level>('subjects');
   const [parentId, setParentId] = useState(batchId);
   const [items, setItems] = useState<ContentItem[]>([]);
+  const [completedIds, setCompletedIds] = useState<string[]>([]);
+  const [completionBusy, setCompletionBusy] = useState(false);
   const [history, setHistory] = useState<Frame[]>([]);
   const [selectedClass, setSelectedClass] = useState<ContentItem | null>(null);
   const [nextClass, setNextClass] = useState<ContentItem | null>(null);
@@ -64,6 +67,63 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
   const [htmlVideoUrl, setHtmlVideoUrl] = useState('');
   const [htmlVideoCandidate, setHtmlVideoCandidate] = useState('');
   const [htmlVideoTitle, setHtmlVideoTitle] = useState('');
+  const completedStorageKey = 'master.video.completed.v1';
+  useEffect(() => {
+    let active = true;
+    AsyncStorage.getItem(completedStorageKey).then(raw => {
+      const parsed: unknown = JSON.parse(raw || '[]');
+      if (active && Array.isArray(parsed)) setCompletedIds(parsed.filter((id): id is string => typeof id === 'string'));
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
+  useEffect(() => {
+    if (selectedClass) return;
+    AsyncStorage.getItem(completedStorageKey).then(raw => {
+      const parsed: unknown = JSON.parse(raw || '[]');
+      if (Array.isArray(parsed)) setCompletedIds(parsed.filter((id): id is string => typeof id === 'string'));
+    }).catch(() => undefined);
+  }, [selectedClass]);
+  const saveCompletedIds = async (ids: string[]) => {
+    const next = [...new Set(ids)];
+    setCompletedIds(next);
+    await AsyncStorage.setItem(completedStorageKey, JSON.stringify(next));
+  };
+  const collectDescendantVideos = async (parentType: string, parentIdValue: string, visited = new Set<string>()): Promise<string[]> => {
+    if (!credentials || visited.has(parentType + ':' + parentIdValue)) return [];
+    visited.add(parentType + ':' + parentIdValue);
+    const result = await loadProtectedContent(credentials, batchId, 'children', { parent_type: parentType, parent_id: parentIdValue });
+    const ids: string[] = [];
+    for (const child of result.items ?? []) {
+      if (child.node_type === 'video') ids.push(child.id);
+      else if (['subject', 'chapter', 'topic', 'folder'].includes(String(child.node_type))) {
+        ids.push(...await collectDescendantVideos(String(child.node_type), child.id, visited));
+      }
+    }
+    return ids;
+  };
+  const markItemCompleted = async (item: ContentItem) => {
+    if (completionBusy) return;
+    setCompletionBusy(true);
+    try {
+      const ids = item.node_type === 'video' ? [item.id] : await collectDescendantVideos(String(item.node_type), item.id);
+      if (ids.length) await saveCompletedIds([...completedIds, ...ids]);
+      else Alert.alert('No videos found', 'There are no videos inside this item yet.');
+    } catch (reason) {
+      Alert.alert('Could not save completion', reason instanceof Error ? reason.message : 'Please try again.');
+    } finally { setCompletionBusy(false); }
+  };
+  const markCurrentBatchCompleted = async () => {
+    if (completionBusy) return;
+    setCompletionBusy(true);
+    try {
+      const ids = await collectDescendantVideos('batch', batchId);
+      if (ids.length) await saveCompletedIds([...completedIds, ...ids]);
+      else Alert.alert('No videos found', 'This batch does not contain any videos yet.');
+    } catch (reason) {
+      Alert.alert('Could not save completion', reason instanceof Error ? reason.message : 'Please try again.');
+    } finally { setCompletionBusy(false); }
+  };
+
   const lastHtmlBackPress = useRef(0);
   const lastResourceBackPress = useRef(0);
 
@@ -383,6 +443,12 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
           {!loading && !error && items.length === 0 ? (
             <Text style={{ color: colors.muted, fontSize: 12, paddingVertical: 18 }}>No {level.toLowerCase()} published yet.</Text>
           ) : null}
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10, paddingHorizontal: 2 }}>
+            <Text style={{ color: colors.muted, fontSize: 11 }}>{completedIds.length} videos completed on this device</Text>
+            <TouchableOpacity disabled={completionBusy} onPress={() => { void markCurrentBatchCompleted(); }} style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, backgroundColor: colors.blue + '18', borderWidth: 1, borderColor: colors.blue + '55' }}>
+              <Text style={{ color: colors.blue, fontSize: 11, fontWeight: '900' }}>{completionBusy ? 'Saving…' : 'Complete Batch ✓'}</Text>
+            </TouchableOpacity>
+          </View>
           <ScrollView contentContainerStyle={{ paddingBottom: 110 }} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrent} tintColor={colors.blue} colors={[colors.blue]} />}>
             {items.map(item => (
               <TouchableOpacity
@@ -395,7 +461,10 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
                   <Text style={{ color: colors.blue, fontWeight: '900' }}>{item.node_type === 'video' ? '▶' : item.node_type === 'pdf' ? 'PDF' : item.node_type === 'quiz' ? '?' : '▤'}</Text>
                 </View>
                 <Text style={{ color: colors.text, fontSize: 13, fontWeight: '700', flex: 1, marginLeft: 11 }}>{item.title}</Text>
-                <Text style={{ color: colors.muted, fontSize: 18 }}>›</Text>
+                <TouchableOpacity disabled={completionBusy} onPress={() => { void markItemCompleted(item); }} style={{ paddingHorizontal: 9, paddingVertical: 7, borderRadius: 10, backgroundColor: completedIds.includes(item.id) ? '#159B9140' : colors.blue + '15', marginLeft: 6 }}>
+                  <Text style={{ color: completedIds.includes(item.id) ? '#159B91' : colors.blue, fontSize: 10, fontWeight: '900' }}>{completedIds.includes(item.id) ? '✓ Done' : 'Complete'}</Text>
+                </TouchableOpacity>
+                <Text style={{ color: colors.muted, fontSize: 18, marginLeft: 5 }}>›</Text>
               </TouchableOpacity>
             ))}
           </ScrollView>
