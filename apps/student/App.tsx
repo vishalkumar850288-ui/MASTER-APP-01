@@ -323,7 +323,7 @@ function MasterApp() {
 
   const categoryNameById = useMemo(() => new Map(categories.map(category => [category.id, category.name])), [categories]);
   const batchById = useMemo(() => new Map(batches.map(batch => [batch.id, batch])), [batches]);
-  const batchTiles: Tile[] = useMemo(() => batches.map(item => ({ id:item.id, title:item.title, subtitle:categoryNameById.get(item.category_id) ?? 'Batch', kind:'batch', tag:item.is_featured?'FEATURED':undefined, categoryId:item.category_id })),[batches,categoryNameById]);
+  const batchTiles: Tile[] = useMemo(() => batches.map(item => ({ id:item.id, title:item.title, subtitle:categoryNameById.get(item.category_id ?? '') ?? 'Batch', kind:'batch', tag:item.is_featured?'FEATURED':undefined, categoryId:item.category_id })),[batches,categoryNameById]);
   const platformTiles: Tile[] = useMemo(() => platforms.map(item => ({ id:item.id, title:item.name, subtitle:item.is_free?'Free platform':item.platform_type, kind:'platform' })),[platforms]);
   const subjectNames = useMemo(() => [...new Set(batches.flatMap(batch => batch.subject_names ?? []).map(name => String(name).trim()).filter(Boolean))], [batches]);
   const filteredBatches = useMemo(() => {
