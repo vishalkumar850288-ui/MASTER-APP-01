@@ -112,11 +112,11 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
       Alert.alert('Could not save completion', reason instanceof Error ? reason.message : 'Please try again.');
     } finally { setCompletionBusy(false); }
   };
-  const markCurrentBatchCompleted = async () => {
+  const markCurrentContainerCompleted = async () => {
     if (completionBusy) return;
     setCompletionBusy(true);
     try {
-      const ids = await collectDescendantVideos('batch', batchId);
+      const ids = await collectDescendantVideos(contentParentType(level), parentId);
       if (ids.length) await saveCompletedIds([...completedIds, ...ids]);
       else Alert.alert('No videos found', 'This batch does not contain any videos yet.');
     } catch (reason) {
@@ -445,7 +445,7 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
           ) : null}
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10, paddingHorizontal: 2 }}>
             <Text style={{ color: colors.muted, fontSize: 11 }}>{completedIds.length} completion marks saved on this device</Text>
-            <TouchableOpacity disabled={completionBusy} onPress={() => { void markCurrentBatchCompleted(); }} style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, backgroundColor: colors.blue + '18', borderWidth: 1, borderColor: colors.blue + '55' }}>
+            <TouchableOpacity disabled={completionBusy} onPress={() => { void markCurrentContainerCompleted(); }} style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, backgroundColor: colors.blue + '18', borderWidth: 1, borderColor: colors.blue + '55' }}>
               <Text style={{ color: colors.blue, fontSize: 11, fontWeight: '900' }}>{completionBusy ? 'Saving…' : `Complete ${level === 'subjects' ? 'Batch' : level === 'chapters' ? 'Subject' : level === 'topics' ? 'Chapter' : level === 'classes' ? 'Topic' : 'Folder'} ✓`}</Text>
             </TouchableOpacity>
           </View>
