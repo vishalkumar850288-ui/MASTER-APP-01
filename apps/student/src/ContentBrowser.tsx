@@ -444,9 +444,9 @@ export default function ContentBrowser({ batchId, htmlBatch = false, credentials
             <Text style={{ color: colors.muted, fontSize: 12, paddingVertical: 18 }}>No {level.toLowerCase()} published yet.</Text>
           ) : null}
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10, paddingHorizontal: 2 }}>
-            <Text style={{ color: colors.muted, fontSize: 11 }}>{completedIds.length} videos completed on this device</Text>
+            <Text style={{ color: colors.muted, fontSize: 11 }}>{completedIds.length} completion marks saved on this device</Text>
             <TouchableOpacity disabled={completionBusy} onPress={() => { void markCurrentBatchCompleted(); }} style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, backgroundColor: colors.blue + '18', borderWidth: 1, borderColor: colors.blue + '55' }}>
-              <Text style={{ color: colors.blue, fontSize: 11, fontWeight: '900' }}>{completionBusy ? 'Saving…' : 'Complete Batch ✓'}</Text>
+              <Text style={{ color: colors.blue, fontSize: 11, fontWeight: '900' }}>{completionBusy ? 'Saving…' : `Complete ${level === 'subjects' ? 'Batch' : level === 'chapters' ? 'Subject' : level === 'topics' ? 'Chapter' : level === 'classes' ? 'Topic' : 'Folder'} ✓`}</Text>
             </TouchableOpacity>
           </View>
           <ScrollView contentContainerStyle={{ paddingBottom: 110 }} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshCurrent} tintColor={colors.blue} colors={[colors.blue]} />}>
