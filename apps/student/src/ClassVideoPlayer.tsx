@@ -527,6 +527,47 @@ function Mp4Player({ uri, title, colors, resumeKey, nextTitle, onNext, downloadI
   );
 }
 
+function MarshmallowPlayer({ uri, title, colors }: Props) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <View style={{ overflow: 'hidden', borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: '#000', marginBottom: 18 }}>
+      <View style={{ width: '100%', aspectRatio: 16 / 9, backgroundColor: '#000' }}>
+        <WebView
+          source={{ uri }}
+          originWhitelist={['https://*']}
+          javaScriptEnabled
+          domStorageEnabled
+          allowsFullscreenVideo
+          mediaPlaybackRequiresUserAction={false}
+          allowsInlineMediaPlayback={false}
+          thirdPartyCookiesEnabled
+          sharedCookiesEnabled
+          setSupportMultipleWindows={false}
+          mixedContentMode="never"
+          onError={() => setFailed(true)}
+          onHttpError={() => setFailed(true)}
+          style={{ flex: 1, backgroundColor: '#000' }}
+        />
+        {failed ? (
+          <View pointerEvents="none" style={{ position: 'absolute', left: 12, right: 12, bottom: 12, padding: 10, borderRadius: 10, backgroundColor: '#000C' }}>
+            <Text style={{ color: '#fff', textAlign: 'center', fontWeight: '700', fontSize: 11 }}>Official provider player could not be loaded. Check your internet connection.</Text>
+          </View>
+        ) : null}
+      </View>
+      <Text style={{ color: colors.text, fontSize: 12, fontWeight: '700', padding: 12 }}>{title}</Text>
+      <Text style={{ color: '#AAB6C8', fontSize: 10, paddingHorizontal: 12, paddingBottom: 10 }}>Official protected-content player · DRM handled by the provider</Text>
+    </View>
+  );
+}
+
+function isMarshmallowPlayer(value: string): boolean {
+  try {
+    return new URL(value).hostname.toLowerCase() === 'player.marshmallowapi.workers.dev';
+  } catch {
+    return false;
+  }
+}
+
 function YouTubePlayer({ uri, title, colors }: Props) {
   const id = youtubeId(uri);
   if (!id) return <View style={{ padding: 14, borderRadius: 14, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, marginBottom: 18 }}><Text style={{ color: colors.text, fontWeight: '700' }}>This YouTube link is not valid.</Text></View>;
