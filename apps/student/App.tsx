@@ -27,8 +27,8 @@ function inspectVideo(video){if(!video.dataset.masterPlatformCapture){video.data
 function scan(){try{document.querySelectorAll('video').forEach(function(video){inspectVideo(video);var current=video.currentSrc||video.src||((video.querySelector('source')||{}).src)||'';if(current)send('MASTER_VIDEO_SOURCE',current,video.getAttribute('title')||video.getAttribute('aria-label')||document.title);});}catch(e){}try{document.querySelectorAll('iframe[src],embed[src],object[data]').forEach(function(frame){var raw=frame.getAttribute('src')||frame.getAttribute('data')||'';var frameUrl=normalize(raw);if(frameUrl&&/\\.pdf(?:$|[?#])/i.test(frameUrl))send('MASTER_PDF_SOURCE',frameUrl,frame.getAttribute('title')||'Platform PDF');});}catch(e){}try{performance.getEntriesByType('resource').forEach(function(entry){var url=normalize(entry.name);if(!url)return;var path=url.toLowerCase().split('#')[0].split('?')[0];if(path.endsWith('.m3u8')||path.endsWith('.mp4')||path.endsWith('.m4v')||path.endsWith('.mov')||path.endsWith('.webm'))send('MASTER_VIDEO_SOURCE',url,document.title||'Platform Video');else if(path.endsWith('.pdf'))send('MASTER_PDF_SOURCE',url,document.title||'Platform PDF');});}catch(e){}}
 document.addEventListener('play',function(event){if(event.target&&String(event.target.tagName).toLowerCase()==='video'){inspectVideo(event.target);scan();}},true);
 document.addEventListener('click',function(event){var target=event.target;var anchor=target&&target.closest?target.closest('a[href]'):null;if(!anchor)return;var url=normalize(anchor.href);if(!url)return;var path=url.toLowerCase().split('#')[0].split('?')[0];if(path.endsWith('.pdf')||/pdf/i.test(url)||/pdf/i.test(anchor.textContent||'')){event.preventDefault();event.stopPropagation();send('MASTER_PDF_SOURCE',url,anchor.textContent||document.title);return;}if(path.endsWith('.mp4')||path.endsWith('.m4v')||path.endsWith('.mov')||path.endsWith('.webm')||path.endsWith('.m3u8')){event.preventDefault();event.stopPropagation();send('MASTER_VIDEO_SOURCE',url,anchor.textContent||document.title);}},true);
-try{new MutationObserver(scan).observe(document.documentElement,{childList:true,subtree:true,attributes:true});}catch(e){}
-scan();setInterval(scan,1200);return true;
+let scanTimer=0;try{new MutationObserver(function(){if(scanTimer)return;scanTimer=setTimeout(function(){scanTimer=0;scan();},400);}).observe(document.documentElement,{childList:true,subtree:true});}catch(e){}
+scan();return true;
 })();`;
 
 function MasterApp() {
@@ -321,19 +321,23 @@ function MasterApp() {
   const dark = theme === 'dark';
   const c = dark ? palette.dark : palette.light;
 
-  const batchTiles: Tile[] = useMemo(() => batches.map(item => ({ id:item.id, title:item.title, subtitle:categories.find(category=>category.id===item.category_id)?.name ?? 'Batch', kind:'batch', tag:item.is_featured?'FEATURED':undefined, categoryId:item.category_id })),[batches,categories]);
+  const categoryNameById = useMemo(() => new Map(categories.map(category => [category.id, category.name])), [categories]);
+  const batchById = useMemo(() => new Map(batches.map(batch => [batch.id, batch])), [batches]);
+  const batchTiles: Tile[] = useMemo(() => batches.map(item => ({ id:item.id, title:item.title, subtitle:categoryNameById.get(item.category_id) ?? 'Batch', kind:'batch', tag:item.is_featured?'FEATURED':undefined, categoryId:item.category_id })),[batches,categoryNameById]);
   const platformTiles: Tile[] = useMemo(() => platforms.map(item => ({ id:item.id, title:item.name, subtitle:item.is_free?'Free platform':item.platform_type, kind:'platform' })),[platforms]);
   const subjectNames = useMemo(() => [...new Set(batches.flatMap(batch => batch.subject_names ?? []).map(name => String(name).trim()).filter(Boolean))], [batches]);
-  const filteredBatches = useMemo(() => batchTiles.filter(tile => {
-    const batch = batches.find(entry => entry.id === tile.id);
-    const categoryName = categories.find(entry => entry.id === tile.categoryId)?.name ?? '';
+  const filteredBatches = useMemo(() => {
     const query = search.trim().toLowerCase();
-    const searchable = [tile.title, categoryName, ...(batch?.subject_names ?? [])].map(value => String(value).toLowerCase());
-    const matchesSearch = !query || searchable.some(value => value.includes(query));
-    // A typed global search intentionally searches across every category, regardless of the current filter.
-    const matchesFilter = !!query || activeFilter.type === 'all' || (activeFilter.type === 'category' ? tile.categoryId === activeFilter.value : (batch?.subject_names ?? []).some(name => String(name).toLowerCase() === activeFilter.value.toLowerCase()));
-    return matchesSearch && matchesFilter;
-  }), [batchTiles, batches, categories, search, activeFilter]);
+    const filterValue = activeFilter.value.toLowerCase();
+    return batchTiles.filter(tile => {
+      const batch = batchById.get(tile.id);
+      const subjects = batch?.subject_names ?? [];
+      const matchesSearch = !query || [tile.title, tile.subtitle, ...subjects].some(value => String(value).toLowerCase().includes(query));
+      // A typed global search intentionally searches across every category, regardless of the current filter.
+      const matchesFilter = !!query || activeFilter.type === 'all' || (activeFilter.type === 'category' ? tile.categoryId === activeFilter.value : subjects.some(name => String(name).toLowerCase() === filterValue));
+      return matchesSearch && matchesFilter;
+    });
+  }, [batchTiles, batchById, search, activeFilter]);
   const filteredPlatforms = useMemo(() => {
     const query = search.trim().toLowerCase();
     return platformTiles.filter(item => !query || item.title.toLowerCase().includes(query));
