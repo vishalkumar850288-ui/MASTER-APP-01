@@ -146,7 +146,7 @@ jobs:
           profile: pixel_2
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: cd apps/student/android && ./gradlew connectedDebugAndroidTest --no-daemon
+          script: cd apps/student/android && ./gradlew :app:connectedDebugAndroidTest --no-daemon
 
       - name: Build installable debug APK
         working-directory: apps/student/android
