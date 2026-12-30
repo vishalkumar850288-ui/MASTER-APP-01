@@ -608,7 +608,12 @@ function MasterApp() {
             </View>
             <View style={[styles.heroMark, { backgroundColor: c.blue }]}><Image source={require('./assets/master-logo.jpg')} style={styles.heroLogo} resizeMode="contain" /></View>
           </View>
-
+          <View style={{ alignItems: 'flex-end', marginTop: 12 }}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Filter categories and subjects" onPress={() => setFilterOpen(true)} style={[styles.filterButton, { backgroundColor: c.card, borderColor: c.border }]}>
+              <Text style={{ color: c.blue, fontSize: 17 }}>☷</Text>
+              <Text numberOfLines={1} style={{ color: c.text, fontSize: 11, fontWeight: '800', maxWidth: 100 }}>{activeFilter.label}</Text>
+            </TouchableOpacity>
+          </View>
           <Section title="Categories" action="All batches" onPress={() => setCatalogPage('batches')}>
             {homeLoading ? <Text style={[styles.empty,{color:c.muted}]}>Loading categories…</Text> : null}
             {!homeLoading && categories.length === 0 ? <Text style={[styles.empty,{color:c.muted}]}>{homeError || 'No categories available yet.'}</Text> : null}
