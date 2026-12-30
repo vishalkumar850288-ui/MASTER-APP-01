@@ -34,10 +34,10 @@ scan();return true;
 function resolveNotificationImageUrl(value: string): string {
   const raw = String(value || '').trim();
   if (!raw) return '';
-  if (!/drive\\.google\\.com/i.test(raw)) return raw;
-  const filePathId = raw.match(/drive\\.google\\.com\\/(?:file|thumbnail)\\/d\\/([^/?#]+)/i)?.[1]
+  if (!/drive\.google\.com/i.test(raw)) return raw;
+  const filePathId = raw.match(/drive\.google\.com\/(?:file|thumbnail)\/d\/([^/?#]+)/i)?.[1]
     || raw.match(/(?:[?&])id=([^&]+)/i)?.[1];
-  return filePathId ? `https://drive.google.com/thumbnail?id=${encodeURIComponent(decodeURIComponent(filePathId))}&sz=w1200` : raw;
+  return filePathId ? `https://drive.google.com/thumbnail?id=${encodeURIComponent(filePathId)}&sz=w1200` : raw;
 }
 
 function MasterApp() {
