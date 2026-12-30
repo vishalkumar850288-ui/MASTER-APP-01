@@ -31,6 +31,15 @@ let scanTimer=0;try{new MutationObserver(function(){if(scanTimer)return;scanTime
 scan();return true;
 })();`;
 
+function resolveNotificationImageUrl(value: string): string {
+  const raw = String(value || '').trim();
+  if (!raw) return '';
+  if (!/drive\\.google\\.com/i.test(raw)) return raw;
+  const filePathId = raw.match(/drive\\.google\\.com\\/(?:file|thumbnail)\\/d\\/([^/?#]+)/i)?.[1]
+    || raw.match(/(?:[?&])id=([^&]+)/i)?.[1];
+  return filePathId ? `https://drive.google.com/thumbnail?id=${encodeURIComponent(decodeURIComponent(filePathId))}&sz=w1200` : raw;
+}
+
 function MasterApp() {
   const [themeOverride, setThemeOverride] = useState<Theme>('light');
   const [themeReady, setThemeReady] = useState(false);
@@ -57,6 +66,7 @@ function MasterApp() {
   const [openingPlatform, setOpeningPlatform] = useState(false);
   const [tab, setTab] = useState<Tab>('Home');
   const [search, setSearch] = useState('');
+  const [showSearchPage, setShowSearchPage] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
   const [activeFilter, setActiveFilter] = useState<{ type: 'all' | 'category' | 'subject'; value: string; label: string }>({ type: 'all', value: '', label: 'All' });
   const [saved, setSaved] = useState<string[]>([]);
@@ -130,6 +140,7 @@ function MasterApp() {
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       if (menuOpen) { setMenuOpen(false); return true; }
+      if (showSearchPage) { setShowSearchPage(false); setSearch(''); return true; }
       if (selected?.kind === 'platform') {
         if (platformVideoPromptVisible) { setPlatformVideoPromptVisible(false); return true; }
         if (platformVideoUrl) { setPlatformVideoUrl(''); return true; }
@@ -143,7 +154,7 @@ function MasterApp() {
       return false;
     });
     return () => subscription.remove();
-  }, [menuOpen, selected, platformCanGoBack, platformVideoUrl, platformPdfUrl, platformVideoPromptVisible, catalogPage, tab]);
+  }, [menuOpen, selected, platformCanGoBack, platformVideoUrl, platformPdfUrl, platformVideoPromptVisible, catalogPage, tab, showSearchPage]);
   useEffect(() => {
     let active = true;
     AsyncStorage.getItem('master.saved-items.v1').then(raw => {
@@ -342,6 +353,10 @@ function MasterApp() {
     const query = search.trim().toLowerCase();
     return platformTiles.filter(item => !query || item.title.toLowerCase().includes(query));
   }, [platformTiles, search]);
+  const searchCategoryResults = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return query ? categories.filter(category => category.name.toLowerCase().includes(query)) : [];
+  }, [categories, search]);
   const hasSavedAccess = accessStatus?.ok === true &&
     accessStatus.has_access === true &&
     accessStatus.blocked !== true &&
@@ -455,7 +470,7 @@ function MasterApp() {
         <Image source={require('./assets/master-logo.jpg')} style={styles.logoImage} resizeMode="contain" />
         <Text style={[styles.brand, { color: c.text }]}>MASTER</Text>
         <View style={{ flex: 1 }} />
-        <TouchableOpacity onPress={() => setSearch(v => v ? '' : ' ')} style={styles.headerIcon}><Text style={[styles.headerIconText, { color: c.text }]}>⌕</Text></TouchableOpacity>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Search all batches, categories and platforms" onPress={() => { setSearch(''); setCatalogPage('home'); setShowSearchPage(true); }} style={styles.headerIcon}><Text style={[styles.headerIconText, { color: c.text }]}>⌕</Text></TouchableOpacity>
         <TouchableOpacity onPress={() => { void openNotifications(); }} style={styles.headerIcon} accessibilityLabel={hasUnreadNotifications ? 'Notifications, new items' : 'Notifications'}>
           <Text style={[styles.headerIconText, { color: c.text, fontSize: 19 }]}>🔔</Text>
           {hasUnreadNotifications ? <View style={styles.notificationDot} /> : null}
@@ -475,7 +490,7 @@ function MasterApp() {
               <Text style={{ color: c.text, fontSize: 14, lineHeight: 21 }}>{activeAnnouncement?.body}</Text>
             </ScrollView>
             {activeAnnouncement?.image_urls?.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 14 }} contentContainerStyle={{ gap: 10 }}>
-              {activeAnnouncement.image_urls.filter(url => /^https:\/\//i.test(url)).map((url, index) => <Image key={url + index} source={{ uri: url }} resizeMode="cover" style={{ width: Math.min(windowWidth - 88, 270), height: 170, borderRadius: 14, backgroundColor: c.border }} />)}
+              {activeAnnouncement.image_urls.filter(url => /^https:\/\//i.test(url)).map((url, index) => <Image key={url + index} source={{ uri: resolveNotificationImageUrl(url) }} resizeMode="cover" style={{ width: Math.min(windowWidth - 88, 270), height: 170, borderRadius: 14, backgroundColor: c.border }} />)}
             </ScrollView> : null}
             <TouchableOpacity onPress={() => void closeAnnouncement()} style={{ marginTop: 18, minHeight: 46, borderRadius: 13, backgroundColor: c.blue, alignItems: 'center', justifyContent: 'center' }}>
               <Text style={{ color: '#fff', fontWeight: '900' }}>Close</Text>
@@ -559,7 +574,25 @@ function MasterApp() {
         </View>
       </Modal>
 
-      {tab === 'Home' && catalogPage !== 'home' ? (
+      {showSearchPage ? (
+        <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: windowWidth < 360 ? 12 : 18 }]} keyboardShouldPersistTaps="handled">
+          <TouchableOpacity onPress={() => { setShowSearchPage(false); setSearch(''); }} style={styles.backRow}><Text style={{color:c.blue,fontSize:16}}>‹  Back</Text></TouchableOpacity>
+          <Text style={[styles.pageTitle,{color:c.text}]}>Search MASTER</Text>
+          <View style={[styles.searchBox, { backgroundColor: c.card, borderColor: c.border, marginTop: 12 }]}>
+            <Text style={{ color: c.muted, fontSize: 19, marginRight: 9 }}>⌕</Text>
+            <TextInput autoFocus value={search} onChangeText={setSearch} placeholder="Search any batch, category or platform" placeholderTextColor={c.muted} style={[styles.searchInput, { color: c.text }]} returnKeyType="search" />
+            {search.length > 0 ? <TouchableOpacity onPress={() => setSearch('')}><Text style={{ color: c.muted }}>✕</Text></TouchableOpacity> : null}
+          </View>
+          {!search.trim() ? <Text style={[styles.empty,{color:c.muted}]}>Search across every category, batch and platform.</Text> : homeLoading ? <Text style={[styles.empty,{color:c.muted}]}>Loading search results…</Text> : (
+            <>
+              {searchCategoryResults.length > 0 ? <Section title="Categories" action={String(searchCategoryResults.length)}><View style={{gap:8}}>{searchCategoryResults.map(category=><TouchableOpacity key={category.id} onPress={()=>{setSelectedCategoryId(category.id);setCatalogPage('category');setShowSearchPage(false);setSearch('');}} style={[styles.filterOption,{backgroundColor:c.card,borderColor:c.border}]}><Text style={{color:c.text,fontWeight:'800'}}>{category.name}</Text><Text style={{color:c.blue}}>Open ›</Text></TouchableOpacity>)}</View></Section> : null}
+              {filteredBatches.length > 0 ? <Section title="Batches" action={String(filteredBatches.length)}><View style={styles.batchGrid}>{filteredBatches.map(item=><TileCard key={item.id} item={item}/>)}</View></Section> : null}
+              {filteredPlatforms.length > 0 ? <Section title="Platforms" action={String(filteredPlatforms.length)}>{filteredPlatforms.map(item=><TileCard key={item.id} item={item}/>)}</Section> : null}
+              {searchCategoryResults.length===0 && filteredBatches.length===0 && filteredPlatforms.length===0 ? <Text style={[styles.empty,{color:c.muted}]}>No matching categories, batches or platforms found.</Text> : null}
+            </>
+          )}
+        </ScrollView>
+      ) : tab === 'Home' && catalogPage !== 'home' ? (
         <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: windowWidth < 360 ? 12 : 18 }]} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshAll} tintColor={c.blue} colors={[c.blue]} />}>
           <TouchableOpacity onPress={() => setCatalogPage('home')} style={styles.backRow}><Text style={{color:c.blue,fontSize:16}}>‹  Home</Text></TouchableOpacity>
           <Text style={[styles.pageTitle,{color:c.text}]}>{catalogPage === 'batches' ? 'All Batches' : catalogPage === 'platforms' ? 'All Platforms' : (categories.find(item => item.id === selectedCategoryId)?.name ?? 'Category')}</Text>
@@ -575,17 +608,7 @@ function MasterApp() {
             </View>
             <View style={[styles.heroMark, { backgroundColor: c.blue }]}><Image source={require('./assets/master-logo.jpg')} style={styles.heroLogo} resizeMode="contain" /></View>
           </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 17 }}>
-            <View style={[styles.searchBox, { flex: 1, marginTop: 0, backgroundColor: c.card, borderColor: c.border }]}>
-              <Text style={{ color: c.muted, fontSize: 19, marginRight: 9 }}>⌕</Text>
-              <TextInput value={search} onChangeText={setSearch} placeholder="Search batches and platforms" placeholderTextColor={c.muted} style={[styles.searchInput, { color: c.text }]} />
-              {search.length > 0 ? <TouchableOpacity onPress={() => setSearch('')}><Text style={{ color: c.muted }}>✕</Text></TouchableOpacity> : null}
-            </View>
-            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Filter categories and subjects" onPress={() => setFilterOpen(true)} style={[styles.filterButton, { backgroundColor: c.card, borderColor: c.border }]}>
-              <Text style={{ color: c.blue, fontSize: 17 }}>☷</Text>
-              <Text numberOfLines={1} style={{ color: c.text, fontSize: 11, fontWeight: '800', maxWidth: 66 }}>{activeFilter.label}</Text>
-            </TouchableOpacity>
-          </View>
+
           <Section title="Categories" action="All batches" onPress={() => setCatalogPage('batches')}>
             {homeLoading ? <Text style={[styles.empty,{color:c.muted}]}>Loading categories…</Text> : null}
             {!homeLoading && categories.length === 0 ? <Text style={[styles.empty,{color:c.muted}]}>{homeError || 'No categories available yet.'}</Text> : null}
