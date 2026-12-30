@@ -739,7 +739,7 @@ function MasterApp() {
         <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: windowWidth < 360 ? 12 : 18 }]}>
           <Text style={[styles.pageTitle, { color: c.text }]}>Validity</Text>
           <View style={[styles.validityCard, { backgroundColor: c.card, borderColor: c.border }]}>
-            <View style={[styles.validityCircle, { borderColor: c.blue }]}><Text style={[styles.validityValue, { color: c.text, fontSize: remainingText === 'LIFETIME' ? 18 : 25 }]}><ValidityCountdown expiresAt={accessStatus?.expires_at} hasAccess={accessStatus?.has_access} textColor={c.text} mutedColor={c.muted} /></View>
+            <View style={[styles.validityCircle, { borderColor: c.blue }]}><ValidityCountdown expiresAt={accessStatus?.expires_at} hasAccess={accessStatus?.has_access} textColor={c.text} mutedColor={c.muted} /></View>
             <Text style={[styles.tileTitle, { color: c.text, marginTop: 18 }]}>{accessStatus?.has_access ? 'Access active' : 'No active access'}</Text>
             <Text style={[styles.muted, { color: c.muted, textAlign: 'center', marginTop: 5 }]}>{accessLoading ? 'Checking your access…' : accessStatus?.has_access ? 'Your MASTER access is active.' : accessStatus?.error || 'Enter a valid access key to activate access.'}</Text>
           </View>
