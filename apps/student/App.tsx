@@ -409,9 +409,11 @@ function MasterApp() {
     const imageUrl = batch
       ? batches.find(entry => entry.id === item.id)?.banner_url
       : platforms.find(entry => entry.id === item.id)?.banner_url;
+    const [imageFailed, setImageFailed] = useState(false);
+    useEffect(() => { setImageFailed(false); }, [imageUrl]);
     const art = (size: 'batch' | 'platform') => (
       <View style={[size === 'batch' ? styles.batchArt : styles.platformArt, { backgroundColor: size === 'batch' ? (dark ? '#183C70' : '#E8F1FF') : (dark ? '#183F43' : '#E7F7F4') }]}>
-        {imageUrl ? <Image source={{ uri: imageUrl }} style={StyleSheet.absoluteFillObject} resizeMode="cover" /> : <Text style={[styles.tileGlyph, { color: size === 'batch' ? c.blue : c.teal }]}>{size === 'batch' ? '▤' : '◈'}</Text>}
+        {imageUrl && !imageFailed ? <Image source={{ uri: imageUrl }} style={StyleSheet.absoluteFillObject} resizeMode="cover" onError={() => setImageFailed(true)} /> : <Text style={[styles.tileGlyph, { color: size === 'batch' ? c.blue : c.teal }]}>{size === 'batch' ? '▤' : '◈'}</Text>}
       </View>
     );
     return batch ? (
