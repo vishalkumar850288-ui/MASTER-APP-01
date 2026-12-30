@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  Alert, AppState, BackHandler, ScrollView, RefreshControl, StatusBar, StyleSheet, Text, TextInput, Image, useWindowDimensions, ToastAndroid,
+  Alert, AppState, BackHandler, ScrollView, FlatList, RefreshControl, StatusBar, StyleSheet, Text, TextInput, Image, useWindowDimensions, ToastAndroid,
   TouchableOpacity, View, Platform, Linking, Modal, Share,
 } from 'react-native';
 import { WebView } from 'react-native-webview';
@@ -38,6 +38,27 @@ function resolveNotificationImageUrl(value: string): string {
   const filePathId = raw.match(/drive\.google\.com\/(?:file|thumbnail)\/d\/([^/?#]+)/i)?.[1]
     || raw.match(/(?:[?&])id=([^&]+)/i)?.[1];
   return filePathId ? `https://drive.google.com/thumbnail?id=${encodeURIComponent(filePathId)}&sz=w1200` : raw;
+}
+
+function NotificationImage({ url, width, height, backgroundColor, radius = 12 }: { url: string; width: number; height: number; backgroundColor: string; radius?: number }) {
+  const [failed, setFailed] = useState(false);
+  const resolved = resolveNotificationImageUrl(url);
+  useEffect(() => { setFailed(false); }, [resolved]);
+  if (failed || !/^https:\/\//i.test(resolved)) return null;
+  return <Image source={{ uri: resolved }} resizeMode="cover" onError={() => setFailed(true)} style={{ width, height, borderRadius: radius, backgroundColor }} />;
+}
+
+function ValidityCountdown({ expiresAt, hasAccess, textColor, mutedColor }: { expiresAt?: string | null; hasAccess?: boolean; textColor: string; mutedColor: string }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!expiresAt) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [expiresAt]);
+  const expiry = expiresAt ? new Date(expiresAt).getTime() : null;
+  const remaining = expiry === null || !Number.isFinite(expiry) ? null : Math.max(0, expiry - now);
+  const value = remaining === null ? (hasAccess ? 'LIFETIME' : '--:--') : `${String(Math.floor(remaining / 3600000)).padStart(2,'0')}:${String(Math.floor((remaining % 3600000) / 60000)).padStart(2,'0')}:${String(Math.floor((remaining % 60000) / 1000)).padStart(2,'0')}`;
+  return <><Text style={{ color: textColor, fontSize: value === 'LIFETIME' ? 18 : 25, fontWeight: '900' }}>{value}</Text><Text style={{ color: mutedColor, fontSize: 11 }}>REMAINING</Text></>;
 }
 
 function MasterApp() {
@@ -93,7 +114,6 @@ function MasterApp() {
   const [accessLoading, setAccessLoading] = useState(true);
   const [keyInput, setKeyInput] = useState('');
   const [keyBusy, setKeyBusy] = useState(false);
-  const [clockNow, setClockNow] = useState(Date.now());
   const [offlineVideos, setOfflineVideos] = useState<OfflineVideo[]>([]);
   const [offlinePlaying, setOfflinePlaying] = useState<OfflineVideo | null>(null);
   const accessCheckRef = useRef<Promise<boolean> | null>(null);
@@ -236,10 +256,6 @@ function MasterApp() {
     }
     return () => { active = false; };
   }, [tab, selected, accessStatus, accessLoading]);
-  useEffect(() => {
-    const timer = setInterval(() => setClockNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
   const refreshAll = async () => {
     setRefreshing(true);
     try {
@@ -326,9 +342,6 @@ function MasterApp() {
     }
   }, [offlinePlaying, accessStatus]);
 
-  const expiryMs = accessStatus?.expires_at ? new Date(accessStatus.expires_at).getTime() : null;
-  const remainingMs = expiryMs === null ? null : Math.max(0, expiryMs - clockNow);
-  const remainingText = remainingMs === null ? (accessStatus?.has_access ? 'LIFETIME' : '--:--') : `${String(Math.floor(remainingMs / 3600000)).padStart(2,'0')}:${String(Math.floor((remainingMs % 3600000) / 60000)).padStart(2,'0')}:${String(Math.floor((remainingMs % 60000) / 1000)).padStart(2,'0')}`;
   const dark = theme === 'dark';
   const c = dark ? palette.dark : palette.light;
 
@@ -352,6 +365,17 @@ function MasterApp() {
   const filteredPlatforms = useMemo(() => {
     const query = search.trim().toLowerCase();
     return platformTiles.filter(item => !query || item.title.toLowerCase().includes(query));
+  }, [platformTiles, search]);
+  const globalBatchSearchResults = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return query ? batchTiles.filter(tile => {
+      const batch = batchById.get(tile.id);
+      return [tile.title, tile.subtitle, ...(batch?.subject_names ?? [])].some(value => String(value).toLowerCase().includes(query));
+    }) : [];
+  }, [batchTiles, batchById, search]);
+  const globalPlatformSearchResults = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return query ? platformTiles.filter(item => item.title.toLowerCase().includes(query)) : [];
   }, [platformTiles, search]);
   const searchCategoryResults = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -586,9 +610,9 @@ function MasterApp() {
           {!search.trim() ? <Text style={[styles.empty,{color:c.muted}]}>Search across every category, batch and platform.</Text> : homeLoading ? <Text style={[styles.empty,{color:c.muted}]}>Loading search results…</Text> : (
             <>
               {searchCategoryResults.length > 0 ? <Section title="Categories" action={String(searchCategoryResults.length)}><View style={{gap:8}}>{searchCategoryResults.map(category=><TouchableOpacity key={category.id} onPress={()=>{setSelectedCategoryId(category.id);setCatalogPage('category');setShowSearchPage(false);setSearch('');}} style={[styles.filterOption,{backgroundColor:c.card,borderColor:c.border}]}><Text style={{color:c.text,fontWeight:'800'}}>{category.name}</Text><Text style={{color:c.blue}}>Open ›</Text></TouchableOpacity>)}</View></Section> : null}
-              {filteredBatches.length > 0 ? <Section title="Batches" action={String(filteredBatches.length)}><View style={styles.batchGrid}>{filteredBatches.map(item=><TileCard key={item.id} item={item}/>)}</View></Section> : null}
-              {filteredPlatforms.length > 0 ? <Section title="Platforms" action={String(filteredPlatforms.length)}>{filteredPlatforms.map(item=><TileCard key={item.id} item={item}/>)}</Section> : null}
-              {searchCategoryResults.length===0 && filteredBatches.length===0 && filteredPlatforms.length===0 ? <Text style={[styles.empty,{color:c.muted}]}>No matching categories, batches or platforms found.</Text> : null}
+              {globalBatchSearchResults.length > 0 ? <Section title="Batches" action={String(globalBatchSearchResults.length)}><View style={styles.batchGrid}>{globalBatchSearchResults.map(item=><TileCard key={item.id} item={item}/>)}</View></Section> : null}
+              {globalPlatformSearchResults.length > 0 ? <Section title="Platforms" action={String(globalPlatformSearchResults.length)}>{globalPlatformSearchResults.map(item=><TileCard key={item.id} item={item}/>)}</Section> : null}
+              {searchCategoryResults.length===0 && globalBatchSearchResults.length===0 && globalPlatformSearchResults.length===0 ? <Text style={[styles.empty,{color:c.muted}]}>No matching categories, batches or platforms found.</Text> : null}
             </>
           )}
         </ScrollView>
@@ -668,7 +692,7 @@ function MasterApp() {
               </View>
               <Text style={[styles.muted, { color: c.text, fontSize: 13, lineHeight: 20, marginTop: 9 }]}>{item.body}</Text>
               {item.image_urls?.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 12 }} contentContainerStyle={{ gap: 9 }}>
-                {item.image_urls.filter(url => /^https:\/\//i.test(url)).map((url, index) => <Image key={url + index} source={{ uri: url }} resizeMode="cover" style={{ width: Math.min(windowWidth - 78, 240), height: 145, borderRadius: 12, backgroundColor: c.border }} />)}
+                {item.image_urls.filter(url => /^https:\/\//i.test(url)).map((url, index) => <NotificationImage key={url + index} url={url} width={Math.min(windowWidth - 78, 240)} height={145} backgroundColor={c.border} />)}
               </ScrollView> : null}
               <Text style={{ color: c.muted, fontSize: 10, marginTop: 12 }}>{new Date(item.published_at).toLocaleString()}</Text>
             </View>
@@ -715,7 +739,7 @@ function MasterApp() {
         <ScrollView contentContainerStyle={[styles.content, { paddingHorizontal: windowWidth < 360 ? 12 : 18 }]}>
           <Text style={[styles.pageTitle, { color: c.text }]}>Validity</Text>
           <View style={[styles.validityCard, { backgroundColor: c.card, borderColor: c.border }]}>
-            <View style={[styles.validityCircle, { borderColor: c.blue }]}><Text style={[styles.validityValue, { color: c.text, fontSize: remainingText === 'LIFETIME' ? 18 : 25 }]}>{remainingText}</Text><Text style={[styles.muted, { color: c.muted, fontSize: 11 }]}>REMAINING</Text></View>
+            <View style={[styles.validityCircle, { borderColor: c.blue }]}><Text style={[styles.validityValue, { color: c.text, fontSize: remainingText === 'LIFETIME' ? 18 : 25 }]}><ValidityCountdown expiresAt={accessStatus?.expires_at} hasAccess={accessStatus?.has_access} textColor={c.text} mutedColor={c.muted} /></View>
             <Text style={[styles.tileTitle, { color: c.text, marginTop: 18 }]}>{accessStatus?.has_access ? 'Access active' : 'No active access'}</Text>
             <Text style={[styles.muted, { color: c.muted, textAlign: 'center', marginTop: 5 }]}>{accessLoading ? 'Checking your access…' : accessStatus?.has_access ? 'Your MASTER access is active.' : accessStatus?.error || 'Enter a valid access key to activate access.'}</Text>
           </View>
