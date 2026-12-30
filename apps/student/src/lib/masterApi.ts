@@ -84,15 +84,18 @@ async function edge<T>(
   requireConfig();
   const response = await fetch(`${supabaseUrl}/functions/v1/${functionName}`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      apikey: publishableKey!,
-    },
+    headers: { 'Content-Type': 'application/json', apikey: publishableKey! },
     body: JSON.stringify(payload),
   });
-  const result = await response.json();
+  const responseText = await response.text();
+  let result: any;
+  try { result = responseText ? JSON.parse(responseText) : null; }
+  catch { throw new Error(`MASTER server returned an unreadable response (HTTP ${response.status}).`); }
   if (!response.ok || result?.ok === false) {
-    throw new Error(String(result?.error ?? `Request failed (${response.status})`));
+    throw new Error(String(result?.error ?? `Request failed (HTTP ${response.status})`));
+  }
+  if (!result || typeof result !== 'object') {
+    throw new Error('MASTER server returned an empty response. Please try again.');
   }
   return result as T;
 }
